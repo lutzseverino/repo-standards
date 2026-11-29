@@ -194,8 +194,8 @@ its own language; the sheet's language selector opens the same list. Picking one
 section in that language, with `?locale=<tag>` in the address, which the head
 script honours, saves and removes, so a browser that can store nothing still
 gets the language it picked. The layout's first head
-script, `src/components/LocaleScript.astro`, generated from
-`src/i18n/choice.ts` like the theme's, runs before the first paint: a saved
+script, `src/components/LocaleScript.astro`, bundled from
+`src/prepaint/locale.ts` like the theme's, runs before the first paint: a saved
 locale opens its version of the page, and with none saved, an English page
 opens the version in the browser's first supported language, if that is
 Spanish or Catalan. The browser's language never leads away from `/es/` or
@@ -277,16 +277,25 @@ it, and the sign holds its pose; a mouse or trackpad there still aims it. The th
 until the visitor picks one with the nav's toggle, remembered in
 `localStorage` under `theme`. `src/lib/theme-core.ts` reads, applies and
 stores it, as shadcn's `.dark` class and a `data-theme` attribute, the one
-Starlight reads, on `<html>`; the layout's inline script, generated from the
-same module, applies it before the first paint.
+Starlight reads, on `<html>`; the layout's inline script, bundled from
+`src/prepaint/theme.ts` with that module, applies it before the first paint.
 `rig.ts` measures the lit elements and writes the beam and the sign's tilt to
-them. The page also runs it as an inline script after the markup and holds the
+them. The page also runs it, bundled into `src/prepaint/rest.ts`, as an inline
+script after the markup and holds the
 first paint until it has run, so the first frame already shows the sign at
 its pose, its posts sunk behind the guardrail and dressed for the plates in
 front of them, with the plates' shadows, the clamps and the plates' edges
 (`posts.ts`), the list's plate
 names fitted to one line (`fit-name.ts`) and the lights on, and hydration
 changes nothing.
+Each pre-paint script is an entry module in `src/prepaint/` that imports its
+helpers normally. A component imports it with the `?prepaint` query, and the
+Vite plugin in `src/lib/prepaint.ts`, registered in `astro.config.mjs`,
+bundles it into one self-contained IIFE string, in development and builds
+alike, which the component inlines, as
+[ADR 0035](../docs/adr/0035-bundle-pre-paint-entry-modules.md) records. Node
+cannot resolve the query, so only files Astro loads import it; tests load the
+entries through a Vite server (`test/prepaint-scripts.ts`).
 D-DIN PRO, under the SIL Open Font License in `public/fonts/d-din-pro/`, sets
 the signs and the text.
 `scripts/social-image.mjs` draws each locale's social preview: the
