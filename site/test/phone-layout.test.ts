@@ -1571,6 +1571,7 @@ async function keyboardNav(tab: Tab, page: Page, view: View) {
     ),
   );
 
+  let panelOpen = false;
   const press = async (
     key: Key,
     focus: string,
@@ -1579,7 +1580,12 @@ async function keyboardNav(tab: Tab, page: Page, view: View) {
     shift = false,
   ) => {
     await tab.press(key, shift);
-    if (!panel || key === "Escape" || key === "Enter" || key === " ")
+    if (
+      panel !== panelOpen ||
+      key === "Escape" ||
+      key === "Enter" ||
+      key === " "
+    )
       await still(tab);
     const actual = await focusOf(tab);
     assert.deepEqual(
@@ -1587,6 +1593,7 @@ async function keyboardNav(tab: Tab, page: Page, view: View) {
       { focus, panel: String(panel), list: panel ? list : null },
       `${context}: ${shift ? "Shift+" : ""}${key} to ${focus}`,
     );
+    panelOpen = panel;
     if (!seen.some((s) => s.focused.name === focus))
       seen.push(await ringsOf(tab, SITE_FOCUS));
     trace.push({ key, shift, ...actual });
@@ -1778,7 +1785,7 @@ async function keyboardNav(tab: Tab, page: Page, view: View) {
     "Enter",
   ] as const) {
     await tab.press(key);
-    await still(tab);
+    if (key === "Enter") await still(tab);
   }
   const chosen = locale === "en" ? "es" : "en";
   if (chosen === "es") await tab.press("ArrowDown");
