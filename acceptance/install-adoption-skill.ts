@@ -6,7 +6,7 @@ import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { release } from "node:os";
 import { join } from "node:path";
 import { adoptionEntry, normalizeText } from "./adoption-entry.ts";
-import { installer, inventory, skillSession } from "./public-skill.ts";
+import { installer, skillSession } from "./public-skill.ts";
 
 const args = process.argv.slice(2);
 const [version, evidencePath] = args;
@@ -57,6 +57,18 @@ function entries(directory: string) {
     ),
   ].sort((a, b) => a.path.localeCompare(b.path));
 }
+
+// Hash the regular files among the entries; symbolic links are never followed.
+function hashes(directory: string, list: ReturnType<typeof entries>) {
+  return list
+    .filter(({ type }) => type === "file")
+    .map(({ path }) => ({
+      path,
+      sha256: createHash("sha256")
+        .update(readFileSync(join(directory, path)))
+        .digest("hex"),
+    }));
+}
 const session = skillSession({
   helper: "acceptance/install-adoption-skill.ts",
   prefix: "repo-standards-adoption-",
@@ -70,8 +82,8 @@ let passed = false;
 let failure: string | undefined;
 let npmVersion: string | undefined;
 let installedEntries: ReturnType<typeof entries> = [];
-let resources: ReturnType<typeof inventory> = [];
-const releaseResources: ReturnType<typeof inventory> = [];
+let resources: ReturnType<typeof hashes> = [];
+const releaseResources: ReturnType<typeof hashes> = [];
 const metadata: {
   "disable-model-invocation"?: string | undefined;
   "policy.allow_implicit_invocation"?: string | undefined;
@@ -80,16 +92,27 @@ try {
   npmVersion = run("npm", ["--version"]);
   run("git", ["--version"]);
   await session.resolveRelease();
-  run("npm", installArgs);
-  // Check entry types before hashing: inventory() skips symbolic links and
-  // cannot list a file at the skill path.
-  installedEntries = entries(skill);
+  // Record what the installer left before judging it, also when it fails.
+  const collect = () => {
+    installedEntries = entries(skill);
+    resources = hashes(skill, installedEntries);
+  };
+  try {
+    run("npm", installArgs);
+  } catch (error) {
+    try {
+      collect();
+    } catch {
+      // Keep what was collected; the installer's failure is the one to report.
+    }
+    throw error;
+  }
+  collect();
   assert.deepEqual(
     installedEntries,
     expectedEntries,
     `The installed skill must be a directory holding exactly ${resourcePaths.join(" and ")} as regular files`,
   );
-  resources = inventory(skill);
   // Compare with the skill at the commit the release tag resolved to.
   for (const { path } of resources) {
     const bytes = await session.download(

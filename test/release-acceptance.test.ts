@@ -314,6 +314,8 @@ function adoptionFixture(
   change: {
     installed?: (skill: string) => void;
     release?: (skill: string) => void;
+    // The installer's exit status after it has copied the skill.
+    installerStatus?: number;
   } = {},
 ) {
   const f = fixture(t);
@@ -335,6 +337,10 @@ function adoptionFixture(
         process.env.HOME + '/.agents/skills/' + args[args.indexOf('--skill') + 1], { recursive: true });
       console.log(JSON.stringify({ home: process.env.HOME, codexHome: process.env.CODEX_HOME,
         cwd: process.cwd(), telemetry: process.env.DISABLE_TELEMETRY }));
+      if (${change.installerStatus ?? 0}) {
+        console.error('installer interrupted');
+        process.exit(${change.installerStatus ?? 0});
+      }
     } else process.exit(77);`,
   );
   writeFileSync(
@@ -354,6 +360,14 @@ function adoptionFixture(
   return {
     result,
     evidence: JSON.parse(readFileSync(f.evidence, "utf8")) as AdoptionEvidence,
+    // The hashes of the named paths in the copy the installer wrote.
+    installedHashes: (paths: readonly string[]) =>
+      paths.map((path) => ({
+        path,
+        sha256: createHash("sha256")
+          .update(readFileSync(join(f.root, "installed", path)))
+          .digest("hex"),
+      })),
   };
 }
 
@@ -411,7 +425,14 @@ test("public adoption skill installation records an isolated release-tag install
   assert.equal(installation.telemetry, "1");
 });
 
-for (const [name, change, failure] of [
+// Each rejection names the change, the expected failure and, where the record
+// must keep the hashes of a rejected installation, the regular files to hash.
+const rejections: [
+  string,
+  Parameters<typeof adoptionFixture>[1],
+  RegExp,
+  string[]?,
+][] = [
   [
     "an extra installed resource",
     {
@@ -419,6 +440,7 @@ for (const [name, change, failure] of [
         writeFileSync(join(skill, "README.md"), "Extra"),
     },
     /exactly SKILL\.md and agents\/openai\.yaml/,
+    ["agents/openai.yaml", "README.md", "SKILL.md"],
   ],
   [
     "an extra installed symlink",
@@ -427,6 +449,7 @@ for (const [name, change, failure] of [
         symlinkSync("SKILL.md", join(skill, "EXTRA.md")),
     },
     /exactly SKILL\.md and agents\/openai\.yaml/,
+    ["agents/openai.yaml", "SKILL.md"],
   ],
   [
     "a file at the installed skill directory",
@@ -437,6 +460,7 @@ for (const [name, change, failure] of [
       },
     },
     /exactly SKILL\.md and agents\/openai\.yaml/,
+    ["."],
   ],
   [
     "installed bytes that differ from the release",
@@ -473,9 +497,10 @@ for (const [name, change, failure] of [
     },
     /approved pointer to adopt/,
   ],
-] as const) {
+];
+for (const [name, change, failure, hashed] of rejections) {
   test(`public adoption skill installation fails with a retry action for ${name}`, (t) => {
-    const { result, evidence } = adoptionFixture(t, change);
+    const { result, evidence, installedHashes } = adoptionFixture(t, change);
     assert.equal(result.status, 1);
     assert.equal(evidence.passed, false);
     assert.match(evidence.failure, failure);
@@ -483,8 +508,36 @@ for (const [name, change, failure] of [
       evidence.nextAction,
       /node.*acceptance\/install-adoption-skill\.ts.*1\.1\.0.*evidence\.json\.retry-\d+\.json/,
     );
+    if (hashed) assert.deepEqual(evidence.resources, installedHashes(hashed));
   });
 }
+
+test("public adoption skill installation records what a failed installer left", (t) => {
+  const { result, evidence, installedHashes } = adoptionFixture(t, {
+    installerStatus: 42,
+  });
+  assert.equal(result.status, 1);
+  assert.equal(evidence.passed, false);
+  assert.equal(
+    evidence.commands.find(({ args }) => args[0] === "exec")!.status,
+    42,
+  );
+  assert.match(evidence.failure, /installer interrupted/);
+  assert.match(
+    evidence.nextAction,
+    /^Inspect the failure evidence.*acceptance\/install-adoption-skill\.ts.*1\.1\.0.*evidence\.json\.retry-\d+\.json/,
+  );
+  assert.deepEqual(evidence.entries, [
+    { path: ".", type: "directory" },
+    { path: "agents", type: "directory" },
+    { path: "agents/openai.yaml", type: "file" },
+    { path: "SKILL.md", type: "file" },
+  ]);
+  assert.deepEqual(
+    evidence.resources,
+    installedHashes(["agents/openai.yaml", "SKILL.md"]),
+  );
+});
 
 function disableImplicitInvocation(skill: string) {
   const path = join(skill, "agents/openai.yaml");
