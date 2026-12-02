@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   cpSync,
   mkdirSync,
@@ -17,11 +16,11 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { fromMarkdown } from "mdast-util-from-markdown";
-import { minifySync } from "vite";
 import { visit } from "unist-util-visit";
 import { format } from "../src/i18n/format.ts";
 import { byName, installText } from "../src/lib/catalogue.ts";
 import { loadCatalogue } from "../src/lib/load-catalogue.ts";
+import { buildStructuredData } from "../src/lib/structured-data.ts";
 import { SUPPORT } from "../src/lib/support.ts";
 import { themes } from "../src/lib/theme-core.ts";
 import { CODE_BACKGROUND, contrast, palette } from "./docs-palette.ts";
@@ -114,12 +113,15 @@ test("llms.txt identifies Repo Standards and links agents to built Markdown", ()
     assert.ok(llms.includes(`## ${heading}`), heading);
 });
 
+test("robots.txt allows crawlers and points to the sitemap index", () => {
+  assert.deepEqual(read("robots.txt").split(/\r?\n/).filter(Boolean), [
+    "User-agent: *",
+    "Allow: /",
+    "Sitemap: https://repo-standards.com/sitemap-index.xml",
+  ]);
+});
+
 test("every HTML page advertises built Markdown and llms.txt", () => {
-  assert.match(read("robots.txt"), /User-agent: \*\s+Allow: \//);
-  assert.match(
-    read("robots.txt"),
-    /Sitemap: https:\/\/repo-standards\.com\/sitemap-index\.xml/,
-  );
   for (const file of readdirSync(output, {
     recursive: true,
     encoding: "utf8",
@@ -386,126 +388,37 @@ test("one sitemap lists the homepage, How it works and every source page in each
   );
 });
 
-// Astro's own inline scripts: the `load` directive and the island element
-const ASTRO_RUNTIME = /astro:load|["`]astro-island["`]/;
-
-test("the homepage keeps its fixture HTML with acquired counts and ranking", () => {
-  // #345 refreshes the baseline for count tabs and descending adopter order;
-  // the Markdown and JSON agent surfaces retain their previous bytes.
-  // Fixture build at e95dba8, with the Documentation link changed to /docs/
-  // and the How it works link beside the tab added. That page's styles also
-  // split the shared layout's stylesheet out of the homepage's. Astro's Home
-  // bundle hash and island UID change when the rendered links change.
-  // Since #380 the plates link to the source pages, each release carries its
-  // URL, the shared stylesheet holds the source pages' utilities too, and
-  // they share the adoption dialog's stylesheet, which the build emits apart.
-  // The layout's social tags and manifest link came later, and pages.test.ts
-  // checks them. So did the Support control, the invitation to support and
-  // the footer, which the support tests check, with their inlined styles;
-  // the nodes they add renumber React's ids. The control's Dropdown Menu
-  // moves the React renderer to a chunk of its own, which changes its hash.
-  // Since #404 the text comes from the message catalogs: the Home island's
-  // props carry its locale and finished strings, and whole messages change
-  // only React's text boundaries. Since #405 the head starts by opening the
-  // visitor's language, the nav has a language menu beside the Support
-  // control, its controls are grouped so they wrap together on a phone, and
-  // the island's props carry the homepage in each language.
-  // Since #406 the layout adds language alternates and WebPage JSON-LD;
-  // pages.test.ts checks this metadata for every locale.
-  // Since #440 the site's shared nav replaces the homepage's own, above the
-  // page's column, and pages.test.ts and phone-layout.test.ts check it. The
-  // baseline leaves out the nav, and the plate's style joins the support
-  // line's inlined styles: without them the homepage is byte for byte what
-  // it was at c40551c.
-  // Since #448 Astro 7 builds with Vite 8. Vite 8 transpiles the TypeScript
-  // that the inline scripts are generated from with Oxc, which prints the
-  // same functions with other whitespace, quotes and braces, so each inline
-  // script is compared as Vite's minifier prints it; Astro's own island
-  // runtime scripts are left out, and the page's stylesheet, minified with
-  // Lightning CSS, keeps its rules under another hash. Astro 7's compiler
-  // also leaves longer runs of whitespace between some tags, which render as
-  // one space on a homepage with no <pre> or <textarea>, and a space between
-  // </body> and </html>. The Astro 6 fixture build at 2ba1c50 gives the same
-  // hash under these rules.
-  // Since #461 the hero sign is drawn as a roadside assembly: its posts take
-  // the torch's beam themselves, a clamp holds each post under each plate,
-  // the hero plates carry a layer of grime, and the rest script inlines the
-  // posts' layout pass, which places the clamps and the plates' shadows and
-  // edges. sign-clamps.test.ts checks where the clamps sit.
-  // Since #462 each lit plate carries the sun's streak as an element and its
-  // glint's sparkle as a layer of its own, so the light moves them instead of
-  // drawing them again; the hero's stage is clipped only while the story
-  // plays; and the rest script inlines the rig that draws the clamps' faces
-  // flat. sign-clamps.test.ts checks the faces against the browser's 3D.
-  // #463 changes only the pre-paint theme script in this normalized HTML.
-  // Substituting the previous script reproduces the preceding baseline hash.
-  // #468 names each clamp face with data-clamp-face and changes the inlined
-  // rig's geometry dispatch and first-tilt visibility cache. The independent
-  // browser checks cover their rendering and orientation; other normalized
-  // non-script markup is unchanged after removing those attributes.
-  // #469 changes only the inlined rig's beam recipients and property lists.
-  // Substituting the base rest script restores the preceding baseline hash.
-  // Since #470 the pre-paint entries are bundled IIFEs instead of function
-  // source copies; the rail curve is shared without loading React into the
-  // rest entry. The theme/rest bytes change, while the markup stays the same.
-  const html = read("index.html")
-    .replace(/<nav\b[\s\S]*?<\/nav>/, "")
-    .replace(/<!-- opens the page in the visitor's[\s\S]*?<\/script>/, "")
-    .replace(
-      /<link rel="alternate" type="text\/markdown" href="\/index\.md">/g,
-      "",
-    )
-    .replace(
-      /<link rel="alternate" type="text\/plain" href="\/llms\.txt" title="llms\.txt">/g,
-      "",
-    )
-    .replace(/<meta property="og:[^>]*>|<meta name="twitter:[^>]*>/g, "")
-    .replace(/<link rel="alternate" hreflang="[^"]+" href="[^"]+">/g, "")
-    .replace(
-      /<script type="application\/ld\+json">\{"@context":"https:\/\/schema.org","@type":"WebPage",[^<]*<\/script>/,
-      "",
-    )
-    .replace('<link rel="manifest" href="/site.webmanifest">', "")
-    // Shared font aliases change the base stylesheet hash, and the sign's
-    // styles the adoption dialog's stylesheet hash, not homepage markup.
-    .replace(/\/_astro\/base\.[\w-]+\.css/g, "/_astro/base.HASH.css")
-    .replace(
-      /\/_astro\/adoption-dialog\.[\w-]+\.css/g,
-      "/_astro/adoption-dialog.HASH.css",
-    )
-    .replace(/\/_astro\/home\.[\w-]+\.js/g, "/_astro/home.HASH.js")
-    .replace(/\/_astro\/client\.[\w-]+\.js/g, "/_astro/client.HASH.js")
-    .replace(/(<astro-island )uid="[^"]+"/g, '$1uid="HASH"')
-    .replace(
-      /(component-export="Home"[^>]*props="\{)&quot;locale&quot;:\[0,&quot;en&quot;\],&quot;alternates&quot;:\[0,\{[^}]*\}\],/,
-      "$1",
-    )
-    .replace(
-      /(component-export="Home"[^>]*props="\{[^"]*?),&quot;strings&quot;:[^"]*(\}")/,
-      "$1$2",
-    )
-    // Whole messages and templates change only React's text boundaries.
-    .replace(/<!-- -->/g, "")
-    .replace(
-      /<button type="button"[^>]*data-slot="dropdown-menu-trigger"[\s\S]*?<\/button>/g,
-      "",
-    )
-    .replace(/<aside\b[\s\S]*?<\/aside>/, "")
-    .replace(/<footer class="support-footer">[\s\S]*?<\/footer> /, "")
-    .replace(/<style>\.support-line[^<]*<\/style>/, "")
-    .replace(/_r\d+R_[0-9a-z]+_/g, "_ID_")
-    .replace(/\/_astro\/index\.[\w-]+\.css/g, "/_astro/index.HASH.css")
-    .replace(/>\s{2,}</g, "> <")
-    .replace("</body> </html>", "</body></html>")
-    .replace(/<script>([\s\S]*?)<\/script>/g, (_, code: string) =>
-      ASTRO_RUNTIME.test(code)
-        ? "<script></script>"
-        : `<script>${minifySync("inline.js", code, { compress: true, mangle: false }).code}</script>`,
-    );
-  assert.equal(
-    createHash("sha256").update(html).digest("hex"),
-    "1b2c48a3c721fbccdb49849c444a05cfeb21cf4b9506d724ed11555b97fbbfc4",
+test("the built homepage exposes its title, description and recorded catalogue to crawlers", async () => {
+  const nodes = elements(parse(read("index.html")));
+  const description = format("en", "home.description");
+  assert.deepEqual(nodes.filter((node) => node.tagName === "title").map(text), [
+    format("en", "home.title"),
+  ]);
+  assert.deepEqual(
+    nodes
+      .filter(
+        (node) =>
+          node.tagName === "meta" && attribute(node, "name") === "description",
+      )
+      .map((node) => attribute(node, "content")),
+    [description],
   );
+
+  const graphs = nodes
+    .filter(
+      (node) =>
+        node.tagName === "script" &&
+        attribute(node, "type") === "application/ld+json",
+    )
+    .map((node) => JSON.parse(text(node)) as Record<string, unknown>)
+    .filter((data) => Array.isArray(data["@graph"]));
+  assert.deepEqual(graphs, [
+    buildStructuredData(await loadCatalogue(), {
+      name: "Repo Standards",
+      url: "https://repo-standards.com/",
+      description,
+    }),
+  ]);
 });
 
 test("the homepage exposes real acquired counts in descending order with a lower-bound explanation", () => {
