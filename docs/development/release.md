@@ -11,13 +11,14 @@ explicitly on the parent specification, as
 Use the checked-out product repository and its pinned Node.js/pnpm versions.
 Choose the row that matches the observed state:
 
-| State                                                    | Next action                                                                                                                                                                                                                                        |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A `Release` run is still queued or running               | Wait for it to finish before inspecting or retrying anything. The status helper below reports this as `in-progress` with a wait action.                                                                                                            |
-| New version, no publication attempted                    | Complete the trusted-publisher setup below, update the package, the standalone authoring guide, and the public installation commands to the same exact version, write the release notes, then dispatch `Release` at the reviewed commit with them. |
-| A publication attempt failed or its outcome is uncertain | Follow **Recover a publication** below before dispatching another publishing run.                                                                                                                                                                  |
-| npm and the matching GitHub assets are already published | Dispatch `Release` with `verify_published: true` and the exact published version.                                                                                                                                                                  |
-| Public acceptance failed                                 | Inspect that job's evidence and failure output. Follow **Retry public acceptance** below; preserve the failed attempt.                                                                                                                             |
+| State                                                             | Next action                                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A `Release` run is still queued or running                        | Wait for it to finish before inspecting or retrying anything. The status helper below reports this as `in-progress` with a wait action.                                                                                                            |
+| A validation cell failed or timed out and `publish` never started | Follow [Recover validation before publication](#recover-validation-before-publication).                                                                                                                                                            |
+| New version, no publication attempted                             | Complete the trusted-publisher setup below, update the package, the standalone authoring guide, and the public installation commands to the same exact version, write the release notes, then dispatch `Release` at the reviewed commit with them. |
+| A publication attempt failed or its outcome is uncertain          | Follow **Recover a publication** below before dispatching another publishing run.                                                                                                                                                                  |
+| npm and the matching GitHub assets are already published          | Dispatch `Release` with `verify_published: true` and the exact published version.                                                                                                                                                                  |
+| Public acceptance failed                                          | Inspect that job's evidence and failure output. Follow **Retry public acceptance** below; preserve the failed attempt.                                                                                                                             |
 
 Publication and acceptance are separate states. A successful upload or OIDC
 probe does not establish complete release acceptance. The workflow does not run
@@ -124,7 +125,54 @@ The workflow refuses an existing Git tag; inspect any partial previous publicati
 retrying. An npm version cannot be overwritten, so a failed later step needs
 explicit recovery using the original artifacts, not another publish attempt.
 
+## Recover validation before publication
+
+Wait for the `Release` run to complete. Its `validate` job's workflow timeout
+is the only wait bound for a running validation cell. Before rerunning anything,
+inspect the run and its jobs:
+
+```sh
+gh run view <run-id> --repo lutzseverino/repo-standards \
+  --json status,headSha,jobs,url
+gh api --paginate repos/lutzseverino/repo-standards/actions/runs/<run-id>/jobs \
+  --jq '.jobs[] | {name, conclusion, runner_name, steps}'
+```
+
+Confirm that the run is completed, at least one validation cell failed or timed
+out, and `publish` has no runner and no steps. A timed-out cell may appear as
+cancelled with a maximum-execution-time annotation. Establish publication absence
+from those jobs before rerunning; a failed run alone does not establish it.
+
+The release operator decides the rerun alone; no owner or orchestrator decision
+is needed. Because `publish` needs `validate`, it never starts while a cell is
+unfinished or unsuccessful, so this rerun cannot publish twice.
+
+Rerun the unsuccessful cells exactly once, in the same run on the unchanged
+reviewed commit:
+
+```sh
+gh run rerun <run-id> --repo lutzseverino/repo-standards --failed
+```
+
+This reruns only the unsuccessful cells and their dependent publish and
+acceptance jobs. It keeps successful cells, any `release-bundle` and
+`release-notes` artifacts already produced, and the failed attempt with its logs.
+Do not dispatch a new `Release` run, rerun the whole run, or bypass validation
+for this state.
+
+If a rerun cell fails or times out again, do not rerun it further. The release
+is blocked on a filed finding. Record the run's head commit, publication-absence
+evidence (`publish` has no runner and no steps), successful cells, and both
+attempts' logs in that finding. Hand the release back blocked on the finding.
+The development guide's rule for a macOS failure on `main` and the contribution
+guide's Findings rules still apply.
+
 ## Recover a publication
+
+Use this section only after a publication attempt. For a completed run whose
+`publish` never started, follow
+[Recover validation before publication](#recover-validation-before-publication)
+instead.
 
 From a product checkout containing the current helper, run:
 
@@ -142,7 +190,9 @@ contradictory state exits nonzero with evidence, without a publication command.
 While the original run is still queued or running, including when its own
 failure step points here, the helper reports `in-progress` with the run status
 and a `gh run watch` action, exits zero, and inspects nothing further. Once
-the run has finished, inspect again with a fresh destination.
+the run has finished, confirm that `publish` started before inspecting again
+with a fresh destination. If it never started, follow
+[Recover validation before publication](#recover-validation-before-publication).
 Preserve the output directory; each inspection requires a fresh destination.
 The verification action uses the current checkout's branch, so ensure that the
 reviewed workflow/helper changes are pushed there before dispatching it.
@@ -155,8 +205,10 @@ Start from the original failed `Release` run, not the current branch HEAD. Use
 to establish the original commit and that **every required validation job passed**.
 For the current workflow, require all four Linux/macOS × Node.js 24/26 matrix
 cells. For historical runs before the Node.js matrix, require both original
-Linux and macOS validation jobs. If validation did not pass, correct the failure
-and validate before publishing.
+Linux and macOS validation jobs. If validation did not pass and `publish` never
+started, follow
+[Recover validation before publication](#recover-validation-before-publication).
+Do not publish without passing validation.
 A run's overall failure does not mean its npm publication failed.
 
 Download that run's `release-bundle` into a fresh directory:
