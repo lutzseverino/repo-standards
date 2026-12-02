@@ -17,6 +17,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { parse } from "yaml";
 import { packPackage } from "../scripts/pack-package.ts";
+import { adoptionEntry, normalizeText } from "../acceptance/adoption-entry.ts";
 
 // One release bundle, packed twice to show packing is repeatable, and its
 // tarball installed without build tools, shared by the checks below.
@@ -175,10 +176,8 @@ test("the package ships each product skill whole, with its invocation settings a
 });
 
 // The approved pointers from #307, independent of the distributed files.
-const adoptionEntry = `Run \`npx --yes @lutzseverino/repo-standards adopt <source> --json\` in this repository and follow what it prints, using the standards source the user names as \`<source>\`, otherwise Repo Canon \`https://github.com/lutzseverino/repo-canon\`.`;
 const readmeEntry =
   "Run `npx --yes @lutzseverino/repo-standards adopt https://github.com/lutzseverino/repo-canon --json` in this repository and follow what it prints.";
-const normalizeText = (text: string) => text.replace(/\s+/g, " ").trim();
 
 function assertReadmeEntry(document: string) {
   const installation = document
