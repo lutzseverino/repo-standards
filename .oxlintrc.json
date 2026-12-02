@@ -13,6 +13,7 @@
     "site/.astro/**",
     ".repo-standards/**",
     ".agents/skills/**",
+    ".claude/skills/**",
     "site/src/components/ui/**"
   ],
   "rules": {
