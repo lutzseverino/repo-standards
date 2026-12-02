@@ -3,7 +3,9 @@ name: repo-canon
 description: Repository documentation, contribution, agent workflow, and GitHub
   validation standards
 requires:
-  repo-standards: ">=11.0.0"
+  repo-standards: ">=12.0.0"
+update-command: npm exec --yes --package @lutzseverino/repo-standards@12.0.0 --
+  repo-standards-update
 defaults:
   declarations: {}
 profiles:
@@ -122,6 +124,12 @@ profiles:
             - .factory/Dockerfile
             - .factory/config.json
           directories: []
+      factory-sandbox-image-command:
+        checks: []
+        fixes: []
+        kind: file
+        target: vendor/repo-canon/sandbox-image.mjs
+        exact: vendor/repo-canon/sandbox-image.mjs
       factory-sandbox-image-workflow:
         check-locations:
           - github
@@ -158,6 +166,7 @@ profiles:
               script: operations/check-required-checks.mjs
               resources:
                 - .agents/skills/babysit/required-checks.mjs
+                - .agents/skills/babysit/trusted-result-account.mjs
               arguments: []
             prerequisite:
               version-arguments:
@@ -368,6 +377,13 @@ profiles:
         kind: file
         target: vendor/parse5/README.md
         exact: vendor/parse5/README.md
+      planning:
+        checks: []
+        fixes: []
+        kind: repository
+        guidance: guidance/planning.md
+        rules: rules/planning.md
+        discovery: discovery/planning.md
       postern-bundle:
         checks: []
         fixes: []
@@ -547,6 +563,12 @@ profiles:
         kind: skill
         name: prototype
         source: .agents/skills/prototype
+      skill-release:
+        checks: []
+        fixes: []
+        kind: skill
+        name: release
+        source: .agents/skills/release
       skill-research:
         checks: []
         fixes: []
