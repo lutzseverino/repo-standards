@@ -147,6 +147,10 @@ The release operator decides the rerun alone; no owner or orchestrator decision
 is needed. Because `publish` needs `validate`, it never starts while a cell is
 unfinished or unsuccessful, so this rerun cannot publish twice.
 
+Before rerunning the Linux/Node 24 cell, download any existing `release-bundle`
+to a fresh directory as evidence. The cell rebuilds the bundle from the same
+commit and replaces the run's copy.
+
 Rerun the unsuccessful cells exactly once, in the same run on the unchanged
 reviewed commit:
 
@@ -155,8 +159,8 @@ gh run rerun <run-id> --repo lutzseverino/repo-standards --failed
 ```
 
 This reruns only the unsuccessful cells and their dependent publish and
-acceptance jobs. It keeps successful cells, any `release-bundle` and
-`release-notes` artifacts already produced, and the failed attempt with its logs.
+acceptance jobs. It keeps successful cells, any existing `release-notes`
+artifact, and the failed attempt with its logs.
 Do not dispatch a new `Release` run, rerun the whole run, or bypass validation
 for this state.
 
