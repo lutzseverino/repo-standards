@@ -2,7 +2,7 @@
 // documented skills CLI route, independently of npm, and record the evidence.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { release } from "node:os";
 import { join } from "node:path";
 import { adoptionEntry, normalizeText } from "./adoption-entry.ts";
@@ -24,6 +24,39 @@ if (process.env.NODE_OPTIONS)
   );
 const name = "adopt-repository-standards";
 const resourcePaths = ["SKILL.md", "agents/openai.yaml"];
+// The only entries an installed skill may hold, with their types; "." is the skill itself.
+const expectedEntries = [
+  { path: ".", type: "directory" },
+  { path: "agents", type: "directory" },
+  ...resourcePaths.map((path) => ({ path, type: "file" })),
+].sort((a, b) => a.path.localeCompare(b.path));
+
+// List every entry under the skill without following symbolic links.
+function entries(directory: string) {
+  const type = (entry: {
+    isFile(): boolean;
+    isDirectory(): boolean;
+    isSymbolicLink(): boolean;
+  }) =>
+    entry.isSymbolicLink()
+      ? "symlink"
+      : entry.isFile()
+        ? "file"
+        : entry.isDirectory()
+          ? "directory"
+          : "other";
+  const self = { path: ".", type: type(lstatSync(directory)) };
+  if (self.type !== "directory") return [self];
+  return [
+    self,
+    ...readdirSync(directory, { recursive: true, withFileTypes: true }).map(
+      (entry) => ({
+        path: join(entry.parentPath, entry.name).slice(directory.length + 1),
+        type: type(entry),
+      }),
+    ),
+  ].sort((a, b) => a.path.localeCompare(b.path));
+}
 const session = skillSession({
   helper: "acceptance/install-adoption-skill.ts",
   prefix: "repo-standards-adoption-",
@@ -36,6 +69,8 @@ const installArgs = session.installArgs(session.source(name), name);
 let passed = false;
 let failure: string | undefined;
 let npmVersion: string | undefined;
+let installedEntries: ReturnType<typeof entries> = [];
+let resources: ReturnType<typeof inventory> = [];
 const releaseResources: ReturnType<typeof inventory> = [];
 const metadata: {
   "disable-model-invocation"?: string | undefined;
@@ -46,12 +81,15 @@ try {
   run("git", ["--version"]);
   await session.resolveRelease();
   run("npm", installArgs);
-  const resources = inventory(skill);
+  // Check entry types before hashing: inventory() skips symbolic links and
+  // cannot list a file at the skill path.
+  installedEntries = entries(skill);
   assert.deepEqual(
-    resources.map(({ path }) => path).sort(),
-    [...resourcePaths].sort(),
-    `The installed skill must hold exactly ${resourcePaths.join(" and ")}`,
+    installedEntries,
+    expectedEntries,
+    `The installed skill must be a directory holding exactly ${resourcePaths.join(" and ")} as regular files`,
   );
+  resources = inventory(skill);
   // Compare with the skill at the commit the release tag resolved to.
   for (const { path } of resources) {
     const bytes = await session.download(
@@ -71,13 +109,10 @@ try {
   const parts = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(document);
   metadata["disable-model-invocation"] =
     /^disable-model-invocation:[ \t]*(.*?)[ \t]*$/m.exec(parts?.[1] ?? "")?.[1];
-  const policy = /^policy:[ \t]*\n((?:[ \t]+.*(?:\n|$))*)/m.exec(
+  metadata["policy.allow_implicit_invocation"] = policyValue(
     readFileSync(join(skill, "agents/openai.yaml"), "utf8"),
-  )?.[1];
-  metadata["policy.allow_implicit_invocation"] =
-    /^[ \t]+allow_implicit_invocation:[ \t]*(.*?)[ \t]*$/m.exec(
-      policy ?? "",
-    )?.[1];
+    "allow_implicit_invocation",
+  );
   assert.deepEqual(
     metadata,
     {
@@ -113,7 +148,8 @@ try {
     tag: `v${version}`,
     skillRevision: session.revision,
     version,
-    resources: existsSync(skill) ? inventory(skill) : [],
+    entries: installedEntries,
+    resources,
     releaseResources,
     metadata,
     installer,
@@ -129,4 +165,18 @@ try {
     scope:
       "Direct installation from the release tag, its inventory and hashes against the release's skill, invocation metadata and the entry sentence only. No real-agent or skills.sh listing claim. Telemetry disabled.",
   });
+}
+
+// Read a direct child of the top-level `policy` mapping in the block-style
+// agents/openai.yaml format; a key nested deeper does not count.
+function policyValue(yaml: string, key: string) {
+  const lines = (
+    /^policy:[ \t]*\n((?:[ \t]+.*(?:\n|$)|[ \t]*\n)*)/m.exec(yaml)?.[1] ?? ""
+  )
+    .split("\n")
+    .filter((line) => line.trim() && !line.trimStart().startsWith("#"));
+  // The first child sets the mapping's indentation.
+  const indent = /^[ \t]*/.exec(lines[0] ?? "")![0];
+  const child = lines.find((line) => line.startsWith(`${indent}${key}:`));
+  return child?.slice(indent.length + key.length + 1).trim();
 }

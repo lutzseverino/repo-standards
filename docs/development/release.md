@@ -488,14 +488,16 @@ URL, independently of npm, with isolated child-process home and agent
 configuration directories outside a product checkout and an adopting project.
 Telemetry is disabled and real global skills stay untouched. It passes only when
 the tag resolves to a published, non-draft, non-prerelease release and still
-resolves to the same commit after installation; the installed skill holds exactly
-`SKILL.md` and `agents/openai.yaml`, byte-identical to the tagged skill; the
-installed metadata has `disable-model-invocation: false` and
-`policy.allow_implicit_invocation: true`; the body is the single-sentence pointer
-to `adopt`, with the user-named source or Repo Canon fallback; and the
-installation leaves its working directory empty. Its record holds the tag,
-resolved commit, command, installer, Node.js and npm versions, OS and
-architecture, outcome, installed inventory with hashes, command output and HTTP
+resolves to the same commit after installation; the installed skill is a
+directory holding exactly its `agents` directory and the regular files `SKILL.md`
+and `agents/openai.yaml`, with no symbolic links, byte-identical to the tagged
+skill; the installed metadata has `disable-model-invocation: false` and
+`allow_implicit_invocation: true` as a direct child of `policy`; the body is the
+single-sentence pointer to `adopt`, with the user-named source or Repo Canon
+fallback; and the installation leaves its working directory empty. Its record
+holds the tag, resolved commit, command, installer, Node.js and npm versions, OS
+and architecture, outcome, installed entry types, installed inventory with
+hashes, command output and HTTP
 diagnostics, and on failure the failure and a retry action. The CLI owns all
 adopting-agent guidance. A local-directory installation is candidate evidence
 only.

@@ -10,6 +10,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -298,6 +299,7 @@ interface AdoptionEvidence extends AcceptanceEvidence {
   skillRevision: string;
   installer: string;
   command: string[];
+  entries: { path: string; type: string }[];
   resources: { path: string; sha256: string }[];
   releaseResources: { path: string; sha256: string }[];
   metadata: Record<string, string>;
@@ -384,6 +386,12 @@ test("public adoption skill installation records an isolated release-tag install
     "--copy",
     "--yes",
   ]);
+  assert.deepEqual(evidence.entries, [
+    { path: ".", type: "directory" },
+    { path: "agents", type: "directory" },
+    { path: "agents/openai.yaml", type: "file" },
+    { path: "SKILL.md", type: "file" },
+  ]);
   assert.deepEqual(evidence.resources.map(({ path }) => path).sort(), [
     "SKILL.md",
     "agents/openai.yaml",
@@ -413,6 +421,24 @@ for (const [name, change, failure] of [
     /exactly SKILL\.md and agents\/openai\.yaml/,
   ],
   [
+    "an extra installed symlink",
+    {
+      installed: (skill: string) =>
+        symlinkSync("SKILL.md", join(skill, "EXTRA.md")),
+    },
+    /exactly SKILL\.md and agents\/openai\.yaml/,
+  ],
+  [
+    "a file at the installed skill directory",
+    {
+      installed: (skill: string) => {
+        rmSync(skill, { recursive: true });
+        writeFileSync(skill, "Not a skill directory");
+      },
+    },
+    /exactly SKILL\.md and agents\/openai\.yaml/,
+  ],
+  [
     "installed bytes that differ from the release",
     {
       installed: (skill: string) =>
@@ -428,6 +454,14 @@ for (const [name, change, failure] of [
     {
       release: (skill: string) => disableImplicitInvocation(skill),
       installed: (skill: string) => disableImplicitInvocation(skill),
+    },
+    /implicit invocation/,
+  ],
+  [
+    "implicit invocation allowed only under a nested policy key",
+    {
+      release: (skill: string) => nestImplicitInvocation(skill),
+      installed: (skill: string) => nestImplicitInvocation(skill),
     },
     /implicit invocation/,
   ],
@@ -459,6 +493,17 @@ function disableImplicitInvocation(skill: string) {
     readFileSync(path, "utf8").replace(
       "allow_implicit_invocation: true",
       "allow_implicit_invocation: false",
+    ),
+  );
+}
+
+function nestImplicitInvocation(skill: string) {
+  const path = join(skill, "agents/openai.yaml");
+  writeFileSync(
+    path,
+    readFileSync(path, "utf8").replace(
+      "  allow_implicit_invocation: true",
+      "  extra:\n    allow_implicit_invocation: true",
     ),
   );
 }
