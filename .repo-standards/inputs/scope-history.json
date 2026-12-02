@@ -1,7 +1,7 @@
 {
   "format": "repo-standards/scope-history/v7",
   "evidence": "historical",
-  "inspection": "sha256:43fe98085f320c0cea9a98d5be753c7e270490f4a574bc4fdd586ed9368cad44",
+  "inspection": "sha256:e0b876774fe80bba0ff183178b520823fcfc28690f80526a35464291f4626d40",
   "resolved": {
     "description": "The standard profile plus the factory's repository files and workflow rules, for a repository a factory serves",
     "declarations": [
@@ -126,7 +126,9 @@
             "docs/adr/0032-open-the-phone-nav-as-a-sheet-under-the-header.md",
             "docs/adr/0033-keep-astro-for-content-and-static-sites.md",
             "docs/adr/0034-select-check-location-beside-platform.md",
+            "docs/adr/0035-bundle-pre-paint-entry-modules.md",
             "docs/adr/0036-keep-one-copy-of-installed-exact-content.md",
+            "docs/adr/0037-run-rolling-updates-outside-actions.md",
             "docs/adr/README.md",
             "docs/development/README.md",
             "docs/development/architecture.md",
@@ -201,6 +203,14 @@
         }
       },
       {
+        "id": "factory-sandbox-image-command",
+        "checks": [],
+        "fixes": [],
+        "kind": "file",
+        "target": "vendor/repo-canon/sandbox-image.mjs",
+        "exact": "vendor/repo-canon/sandbox-image.mjs"
+      },
+      {
         "id": "factory-sandbox-image-workflow",
         "check-locations": [
           "github"
@@ -249,7 +259,8 @@
               "executable": "node",
               "script": "operations/check-required-checks.mjs",
               "resources": [
-                ".agents/skills/babysit/required-checks.mjs"
+                ".agents/skills/babysit/required-checks.mjs",
+                ".agents/skills/babysit/trusted-result-account.mjs"
               ],
               "arguments": []
             },
@@ -543,6 +554,18 @@
         "exact": "vendor/parse5/README.md"
       },
       {
+        "id": "planning",
+        "checks": [],
+        "fixes": [],
+        "kind": "repository",
+        "guidance": "guidance/planning.md",
+        "rules": "rules/planning.md",
+        "targets": {
+          "paths": [],
+          "directories": []
+        }
+      },
+      {
         "id": "postern-bundle",
         "checks": [],
         "fixes": [],
@@ -786,6 +809,14 @@
         "kind": "skill",
         "name": "prototype",
         "source": ".agents/skills/prototype"
+      },
+      {
+        "id": "skill-release",
+        "checks": [],
+        "fixes": [],
+        "kind": "skill",
+        "name": "release",
+        "source": ".agents/skills/release"
       },
       {
         "id": "skill-research",
@@ -1120,6 +1151,14 @@
         }
       },
       {
+        "id": "factory-sandbox-image-command",
+        "checks": [],
+        "fixes": [],
+        "kind": "file",
+        "target": "vendor/repo-canon/sandbox-image.mjs",
+        "exact": "vendor/repo-canon/sandbox-image.mjs"
+      },
+      {
         "id": "factory-sandbox-image-workflow",
         "check-locations": [
           "github"
@@ -1165,7 +1204,8 @@
               "executable": "node",
               "script": "operations/check-required-checks.mjs",
               "resources": [
-                ".agents/skills/babysit/required-checks.mjs"
+                ".agents/skills/babysit/required-checks.mjs",
+                ".agents/skills/babysit/trusted-result-account.mjs"
               ],
               "arguments": []
             },
@@ -1456,6 +1496,15 @@
         "exact": "vendor/parse5/README.md"
       },
       {
+        "id": "planning",
+        "checks": [],
+        "fixes": [],
+        "kind": "repository",
+        "guidance": "guidance/planning.md",
+        "rules": "rules/planning.md",
+        "discovery": "discovery/planning.md"
+      },
+      {
         "id": "postern-bundle",
         "checks": [],
         "fixes": [],
@@ -1694,6 +1743,14 @@
         "kind": "skill",
         "name": "prototype",
         "source": ".agents/skills/prototype"
+      },
+      {
+        "id": "skill-release",
+        "checks": [],
+        "fixes": [],
+        "kind": "skill",
+        "name": "release",
+        "source": ".agents/skills/release"
       },
       {
         "id": "skill-research",
@@ -1956,7 +2013,7 @@
     ]
   },
   "discovery": {
-    "identity": "sha256:85e2e998ea2f7c1e7e2feb3250e5a10bfc869d5cc521e21f4f7fd936fd8033cf",
+    "identity": "sha256:ea69cd5022e14c3ddcf83f3fd11114184f260c34042971da7c67410164aa5061",
     "proposal": {
       "format": "repo-standards/scope/v2",
       "declarations": [
@@ -1968,7 +2025,7 @@
         },
         {
           "id": "documentation",
-          "coverage": "Retain the previously confirmed docs documentation root and root GLOSSARY.md, add all current docs pages, including ADRs 0032, 0033 and 0034, and exclude docs/agents files owned by agent declarations. Carry the earlier exclusions of acceptance fixtures, example source inputs, packaged product skills and non-root README files; new files in those categories keep the earlier decisions. Website prose is product content, component AGENTS.md is generated-source guidance and site/test/fixtures is synthetic input; none becomes adopting-repository documentation. No documentation move or link repair is required.",
+          "coverage": "All current tracked documentation under docs and the root GLOSSARY.md, excluding agent guidance owned by its own declaration. The synthetic adoption fixtures, example source inputs, packaged product skills, generated UI guidance and site prose stay outside this scope. No documentation move or link repair is required.",
           "candidates": [
             {
               "path": "GLOSSARY.md",
@@ -2416,11 +2473,27 @@
               ]
             },
             {
+              "path": "docs/adr/0035-bundle-pre-paint-entry-modules.md",
+              "decision": "include",
+              "reason": "A file under the documentation root `docs`.",
+              "evidence": [
+                "docs/adr/0035-bundle-pre-paint-entry-modules.md"
+              ]
+            },
+            {
               "path": "docs/adr/0036-keep-one-copy-of-installed-exact-content.md",
               "decision": "include",
               "reason": "A file under the documentation root `docs`.",
               "evidence": [
                 "docs/adr/0036-keep-one-copy-of-installed-exact-content.md"
+              ]
+            },
+            {
+              "path": "docs/adr/0037-run-rolling-updates-outside-actions.md",
+              "decision": "include",
+              "reason": "A file under the documentation root `docs`.",
+              "evidence": [
+                "docs/adr/0037-run-rolling-updates-outside-actions.md"
               ]
             },
             {
@@ -2935,6 +3008,12 @@
           "unresolved": []
         },
         {
+          "id": "planning",
+          "coverage": "Intentionally empty under discovery/planning.md. The roles apply repository-wide to GitHub issue planning, including work with no content edits. CONTRIBUTING.md and issue #550 record the roles and exact-revision readiness.",
+          "candidates": [],
+          "unresolved": []
+        },
+        {
           "id": "project-readmes",
           "coverage": "The root CLI is covered by repository-readme. pnpm-workspace.yaml identifies site as the only internal workspace with independent commands and maintained source. acceptance fixtures, examples, packaged skills, vendor and organizational directories are not additional maintained Projects.",
           "candidates": [
@@ -3093,7 +3172,7 @@
       "targets": {
         "GLOSSARY.md": {
           "type": "file",
-          "sha256": "1f05b1b246807adcd5f3ee760b53c7582e3dcdde252ad2cf58e1e6f4927a0d70",
+          "sha256": "c1cf53a5517a2cec7824ebbcc8c9c60629445064c27f3b45e566ed848d899816",
           "executable": false
         },
         "docs/README.md": {
@@ -3228,7 +3307,7 @@
         },
         "docs/adr/0026-propose-updates-through-one-rolling-pull-request.md": {
           "type": "file",
-          "sha256": "8252057e56cd0aba54efc9185aa31d66aaab3678a0e0d999caafe84bfae1e79e",
+          "sha256": "91371e0624906b889fe9df4d8338b4f109625a9a1943238b17fbe53d95556c4c",
           "executable": false
         },
         "docs/adr/0027-choose-the-platform-inside-each-profile.md": {
@@ -3271,24 +3350,34 @@
           "sha256": "22a3656bfcd502b1996475f5bbf264dc982c3d8daa85da9ff8a624d387eca754",
           "executable": false
         },
+        "docs/adr/0035-bundle-pre-paint-entry-modules.md": {
+          "type": "file",
+          "sha256": "f51b4edbf1014c01a4c0a82f549ecc3baa340799ea4b78daa2e5678600f977d5",
+          "executable": false
+        },
         "docs/adr/0036-keep-one-copy-of-installed-exact-content.md": {
           "type": "file",
           "sha256": "394e61c943e9ce84c6c2897c66016cf4d23432a5153952c25f1eed9e4e578ba6",
           "executable": false
         },
+        "docs/adr/0037-run-rolling-updates-outside-actions.md": {
+          "type": "file",
+          "sha256": "bd6e4c51d93bf079859fca2eadd97f2b2056cfaebbb4bbcdccf04dfbd69623f8",
+          "executable": false
+        },
         "docs/adr/README.md": {
           "type": "file",
-          "sha256": "7215a85fee6fca561beb796696d5aa211de6e24939c9ba2831da3ffdced9bdbf",
+          "sha256": "e7f325fa6098d8217fa7b427800314d52cba60092567fc7937fb8b2a0ad3c0c2",
           "executable": false
         },
         "docs/development/README.md": {
           "type": "file",
-          "sha256": "60d48574e3323c93dae75fff110fe186a887bf959e350e59f30608e48d95e840",
+          "sha256": "6acffc8673a4e80a0c0b7223fd04be1ebdf96ae74696e0e295cf926ccd66a14e",
           "executable": false
         },
         "docs/development/architecture.md": {
           "type": "file",
-          "sha256": "33ff5776744dff980234460f121b8131b0519919d34f1b1b60e990b21f2cd977",
+          "sha256": "1c1ec37afb845115097666eb17205b710cfa15000d79f499c0f7759962c0350e",
           "executable": false
         },
         "docs/development/release.md": {
@@ -3343,12 +3432,12 @@
         },
         "docs/usage/guides/author-a-source.md": {
           "type": "file",
-          "sha256": "baa97b4e7acf2f89a3a8b8280bd5443ce6ea33e4a4f0e6824a54f54763d89a01",
+          "sha256": "ace94d182db1058bcfef39cf57a9cd86c51d4f5cdbd758d04d6107e5db29c25b",
           "executable": false
         },
         "docs/usage/guides/automated-updates.md": {
           "type": "file",
-          "sha256": "ba56e19c783f4c56e226df87e747273689334c22e74ff9704ab1d51dc3c3326f",
+          "sha256": "9726e8ab5792ef4a5dfa5251226a433651b98d47a68e3e50034b25952da99614",
           "executable": false
         },
         "docs/usage/guides/find-sources.md": {
@@ -3358,7 +3447,7 @@
         },
         "docs/usage/guides/install.md": {
           "type": "file",
-          "sha256": "14b788e0856e1ec8b1e58defc5b127e9da2d67a6cd37c77dc4257f33e6960e35",
+          "sha256": "4567d3423dae82975393c847d91861db2eaf8ab6a8803521532f6561c46aab4d",
           "executable": false
         },
         "docs/usage/guides/run-checks.md": {
@@ -3388,12 +3477,12 @@
         },
         "docs/usage/reference/author-format.md": {
           "type": "file",
-          "sha256": "d8fe3848f81938fc7d186160728b33a8915551d6dc297057d43c1a3eff4a334b",
+          "sha256": "dc5f4f128a4ac6d0e9a871777eb3f08e754d0eb17ce29fdbdb2cd791b07b2d63",
           "executable": false
         },
         "docs/usage/reference/available-updates.md": {
           "type": "file",
-          "sha256": "9125d3afd703707e654ae70d29cd334fb3d2817e5f750402b80a2f7fffa27514",
+          "sha256": "b10e0f7ba25c0833b08847790ce5a1c14e9deafe0eb2235b4efbcf02636e90e2",
           "executable": false
         },
         "docs/usage/reference/check.md": {
@@ -3423,12 +3512,12 @@
         },
         "package.json": {
           "type": "file",
-          "sha256": "d43bb4a0b5647b32aa70ba4ac35f50cb19e5607e56382bfcf6600b2dd181d0c3",
+          "sha256": "75b31b0c5127688fbeaa348b0cddac7949c4903e278e21daf250ed6c16e1da28",
           "executable": false
         },
         "site/README.md": {
           "type": "file",
-          "sha256": "33a130ecf59f69e1164479afdb7ea36faab45167bcaa435bab2ff0ac5bc6cfd0",
+          "sha256": "01232dc8e8d19e1bbbc6e161a8fdbc948a68d792be7daa9b7f3f53c1480ee409",
           "executable": false
         },
         "site/package.json": {
@@ -3772,11 +3861,27 @@
             ]
           },
           {
+            "path": "docs/adr/0035-bundle-pre-paint-entry-modules.md",
+            "decision": "include",
+            "reason": "A file under the documentation root `docs`.",
+            "evidence": [
+              "docs/adr/0035-bundle-pre-paint-entry-modules.md"
+            ]
+          },
+          {
             "path": "docs/adr/0036-keep-one-copy-of-installed-exact-content.md",
             "decision": "include",
             "reason": "A file under the documentation root `docs`.",
             "evidence": [
               "docs/adr/0036-keep-one-copy-of-installed-exact-content.md"
+            ]
+          },
+          {
+            "path": "docs/adr/0037-run-rolling-updates-outside-actions.md",
+            "decision": "include",
+            "reason": "A file under the documentation root `docs`.",
+            "evidence": [
+              "docs/adr/0037-run-rolling-updates-outside-actions.md"
             ]
           },
           {
@@ -4158,6 +4263,7 @@
               "site/src/components/sign/face.tsx",
               "site/src/components/sign/fit-name.ts",
               "site/src/components/sign/posts.ts",
+              "site/src/components/sign/rail-curve.ts",
               "site/src/components/sign/rail.tsx",
               "site/src/components/sign/rig.ts",
               "site/src/components/sign/signposts.tsx",
@@ -4181,6 +4287,7 @@
               "site/src/components/ui/toggle-group.tsx",
               "site/src/components/ui/toggle.tsx",
               "site/src/components/ui/tooltip.tsx",
+              "site/src/env.d.ts",
               "site/src/i18n/choice.ts",
               "site/src/i18n/format.ts",
               "site/src/i18n/ids.ts",
@@ -4199,6 +4306,7 @@
               "site/src/lib/format.ts",
               "site/src/lib/hydration.ts",
               "site/src/lib/load-catalogue.ts",
+              "site/src/lib/prepaint.ts",
               "site/src/lib/search-report.ts",
               "site/src/lib/section-ids.ts",
               "site/src/lib/settled.ts",
@@ -4214,7 +4322,11 @@
               "site/src/pages/[...locale]/sources/[owner]/[repo].astro",
               "site/src/pages/llms.txt.ts",
               "site/src/pages/sources.json.ts",
-              "site/src/pages/sources/[owner]/[repo]/prompt.txt.ts"
+              "site/src/pages/sources/[owner]/[repo]/prompt.txt.ts",
+              "site/src/prepaint/docs-theme.ts",
+              "site/src/prepaint/locale.ts",
+              "site/src/prepaint/rest.ts",
+              "site/src/prepaint/theme.ts"
             ]
           }
         ],
@@ -4281,6 +4393,7 @@
               "site/src/components/sign/face.tsx",
               "site/src/components/sign/fit-name.ts",
               "site/src/components/sign/posts.ts",
+              "site/src/components/sign/rail-curve.ts",
               "site/src/components/sign/rail.tsx",
               "site/src/components/sign/rig.ts",
               "site/src/components/sign/signposts.tsx",
@@ -4304,6 +4417,7 @@
               "site/src/components/ui/toggle-group.tsx",
               "site/src/components/ui/toggle.tsx",
               "site/src/components/ui/tooltip.tsx",
+              "site/src/env.d.ts",
               "site/src/i18n/choice.ts",
               "site/src/i18n/format.ts",
               "site/src/i18n/ids.ts",
@@ -4322,6 +4436,7 @@
               "site/src/lib/format.ts",
               "site/src/lib/hydration.ts",
               "site/src/lib/load-catalogue.ts",
+              "site/src/lib/prepaint.ts",
               "site/src/lib/search-report.ts",
               "site/src/lib/section-ids.ts",
               "site/src/lib/settled.ts",
@@ -4337,7 +4452,11 @@
               "site/src/pages/[...locale]/sources/[owner]/[repo].astro",
               "site/src/pages/llms.txt.ts",
               "site/src/pages/sources.json.ts",
-              "site/src/pages/sources/[owner]/[repo]/prompt.txt.ts"
+              "site/src/pages/sources/[owner]/[repo]/prompt.txt.ts",
+              "site/src/prepaint/docs-theme.ts",
+              "site/src/prepaint/locale.ts",
+              "site/src/prepaint/rest.ts",
+              "site/src/prepaint/theme.ts"
             ]
           }
         ],
@@ -4370,6 +4489,12 @@
         "id": "github-repository-configuration",
         "source": "discovery/github-repository-configuration.md",
         "sha256": "c76ba654f007222e7c7e0ad555ed0ce214ed7ff55bd4647e585b541d071b8e59",
+        "executable": false
+      },
+      {
+        "id": "planning",
+        "source": "discovery/planning.md",
+        "sha256": "f44726e7df16c52e3ac784ca0a85f2450b7ae8c76f6bfc0a2e50f57316918395",
         "executable": false
       },
       {
@@ -4411,12 +4536,12 @@
         },
         ".agents/skills/babysit/CREDITS.md": {
           "type": "file",
-          "sha256": "407cbf3f51699040bf0006e3c9722a8a2b9a867bedf52f60c2d734db5103d09e",
+          "sha256": "36ec61589142d86f92249c8911d6dad7dc10bc8c1de3c9ed0f6bf57ed488fdd6",
           "executable": false
         },
         ".agents/skills/babysit/SKILL.md": {
           "type": "file",
-          "sha256": "eacf6fe48d52cb49562e9302e822f13b95694793766d40fb767fca9052e38fe8",
+          "sha256": "6f937f723027576b513015e7835f635881ce3b53951299dbb8a724d5ce384b12",
           "executable": false
         },
         ".agents/skills/babysit/body-links.mjs": {
@@ -4424,9 +4549,19 @@
           "sha256": "01c984d07a0e1395daa6a111634f8a222b498c5dcb75ce20969699a0f0f7641e",
           "executable": false
         },
+        ".agents/skills/babysit/branch-update.mjs": {
+          "type": "file",
+          "sha256": "6548c6bdc01abab268f9c279d40586781a6b075de8233ce0b3c9084f2593225b",
+          "executable": false
+        },
+        ".agents/skills/babysit/declared-deletions.mjs": {
+          "type": "file",
+          "sha256": "c064232a567e074af53f48eba3b57b7d86443e78de23ba208b300871f94d31b4",
+          "executable": false
+        },
         ".agents/skills/babysit/merge.mjs": {
           "type": "file",
-          "sha256": "6bc63ad548d5360554280b1e31c7c1e746a630e7ef68c29831f1b1a0fe6ca540",
+          "sha256": "10b1b4a75980016be1c4afef31b80ec8a6c2aad994a7522d56b5f943c73928f9",
           "executable": false
         },
         ".agents/skills/babysit/owner-gates.mjs": {
@@ -4446,7 +4581,7 @@
         },
         ".agents/skills/babysit/request.mjs": {
           "type": "file",
-          "sha256": "859748cea839f995d20f31886818f7ca5176f916fd992bb9b3d5a9afa94e9535",
+          "sha256": "601a505503edbb64c0029c09bd49673532405f126901d72641304d6d576f28a9",
           "executable": false
         },
         ".agents/skills/babysit/required-checks.mjs": {
@@ -4456,7 +4591,7 @@
         },
         ".agents/skills/babysit/review-outcome.mjs": {
           "type": "file",
-          "sha256": "a3213bb3983f56a1df1b498157105cfd591b4e6a4afbcf9d47b6bf2429feceba",
+          "sha256": "7adffe29eb37829ed1dec6f8b324d3dad640fb0b7b155d2e36e87f6c01951f1f",
           "executable": false
         },
         ".agents/skills/babysit/review-policy.mjs": {
@@ -4476,17 +4611,17 @@
         },
         ".agents/skills/babysit/wait.mjs": {
           "type": "file",
-          "sha256": "c4aa0514411a924001d9c4d28f242256db8d3d61e3ff543bf79fd542a7697681",
+          "sha256": "1b1acf691520d17c2c7569d717ff3424b3eb61e52000e13ec35b8f8333421b9d",
           "executable": false
         },
         ".agents/skills/code-review/CREDITS.md": {
           "type": "file",
-          "sha256": "34b37f6a6bf25894a3f87ec1bbaf332f2947dcc3d88488fdd3c275a531c1d244",
+          "sha256": "ea129e8d69c24fff36394505d5e0c5571626beefafc9f8d43cead56ceb5dddec",
           "executable": false
         },
         ".agents/skills/code-review/SKILL.md": {
           "type": "file",
-          "sha256": "77eae9f8d2bd383c1decfd8aab8b902e2b258915a60b4f86755610e8c91e8a2c",
+          "sha256": "3dd14cb034440961cc5c72527289fe82f6c484ae52bc98e5da9c9222f7cd7b93",
           "executable": false
         },
         ".agents/skills/code-review/agents/openai.yaml": {
@@ -4496,7 +4631,7 @@
         },
         ".agents/skills/code-review/ownership-facts.mjs": {
           "type": "file",
-          "sha256": "906fdcf6301db6188c79c550d9f2e43c704a9bdda0bcb9eb67d5e1f5ea353b1f",
+          "sha256": "e5f19cb4be6fd10c2a42a330314ba257517e3826e01b23b556dbbd1ea28c24f2",
           "executable": false
         },
         ".agents/skills/codebase-design/CREDITS.md": {
@@ -4576,7 +4711,7 @@
         },
         ".agents/skills/factory/SKILL.md": {
           "type": "file",
-          "sha256": "8631c2e2c100b6e2bb842a7c70cc2990b55e7c1982a1e92e4df9c423615ffbb9",
+          "sha256": "6396f5a09d76322b364db0002b4ee4b7255ddb49ec578a0dcf98a8d477e912f7",
           "executable": false
         },
         ".agents/skills/grill-with-docs/CREDITS.md": {
@@ -4611,12 +4746,12 @@
         },
         ".agents/skills/implement/CREDITS.md": {
           "type": "file",
-          "sha256": "b6b3df15545ee616281f80b2fde9c8eb96354491059ba13e23bf13c8373958fb",
+          "sha256": "dd03e98730283f229f6890402a508cae287b5f480eee880480805b5e3c5fafbf",
           "executable": false
         },
         ".agents/skills/implement/SKILL.md": {
           "type": "file",
-          "sha256": "4d10c26aa5c87054db9eb6abca3471a7babf4e3561ea2c16f67ed22d0d106be5",
+          "sha256": "187191d738336ead04534281d31ecdf0e2ce18f2e0054881c56f30109c834dbc",
           "executable": false
         },
         ".agents/skills/implement/agents/openai.yaml": {
@@ -4716,7 +4851,7 @@
         },
         ".agents/skills/review/SKILL.md": {
           "type": "file",
-          "sha256": "a459001f1f52246dc4233c4220a719a7115468df7cdb9c57d19cc188d8e987be",
+          "sha256": "9017b022092cbcef79d0a4d5801d31baa27ac653e653ced37ab05a4c3842791c",
           "executable": false
         },
         ".agents/skills/review/round.mjs": {
@@ -4766,12 +4901,12 @@
         },
         ".agents/skills/to-tickets/CREDITS.md": {
           "type": "file",
-          "sha256": "ddb3ec22b0de7c4e071a890fa72e7abc17145c49c48c4bf2724a212c9663e79b",
+          "sha256": "913ea3773185e3145e70ebafb6ed5e77c3838764eec5d78b74e791d065c84913",
           "executable": false
         },
         ".agents/skills/to-tickets/SKILL.md": {
           "type": "file",
-          "sha256": "e07e532190ec55a7749238e0f2b66b48f8e9dd7f315b4f11e3961ad45e052d66",
+          "sha256": "fae1237838949f58947dc4236a958c132165229d17707ab43a5c81d44228c70d",
           "executable": false
         },
         ".agents/skills/to-tickets/agents/openai.yaml": {
@@ -4781,12 +4916,12 @@
         },
         ".agents/skills/triage/AGENT-BRIEF.md": {
           "type": "file",
-          "sha256": "3e3f4fcc784acc1d8de456eda8d39f603ebf7997d6d27284d13c14a0d6398aa1",
+          "sha256": "3425e6c5c61b3ba23cb9df66b8ad4f6d9208bef2763ae7482c8d089c4772081c",
           "executable": false
         },
         ".agents/skills/triage/CREDITS.md": {
           "type": "file",
-          "sha256": "2a81c614cc02b8e600ffce05364c486caaaab31684c3cb02ae049782d0fa7709",
+          "sha256": "1032cc5b59d6fd8bace312494b7c0713ab631bd01d182d5494956b3c00b0bb50",
           "executable": false
         },
         ".agents/skills/triage/OUT-OF-SCOPE.md": {
@@ -4796,7 +4931,7 @@
         },
         ".agents/skills/triage/SKILL.md": {
           "type": "file",
-          "sha256": "8c4e192ee30957283a3b5453c290023c4c0dcc98ef9aee5dcf0a072260431ba2",
+          "sha256": "dc9d37b220631d5a745cd9b3201fd24ac1502f80084fba377a4084f1bbe6f87a",
           "executable": false
         },
         ".agents/skills/triage/agents/openai.yaml": {
@@ -4806,7 +4941,7 @@
         },
         ".agents/skills/triage/ready.mjs": {
           "type": "file",
-          "sha256": "884a09c9dd9381c88e1a53c505171aa0eaa42f87b77e7f5730711616b289cdb9",
+          "sha256": "6b17b71c24eb97d7f29096257942d85dcfd98091e2bd57b3acb2a6b644c571f3",
           "executable": false
         },
         ".agents/skills/wayfinder/CREDITS.md": {
@@ -4826,12 +4961,12 @@
         },
         ".agents/skills/writing-for-agents/CREDITS.md": {
           "type": "file",
-          "sha256": "1653c6d6471ab2a5f674c8f4813c81d7bd2325c069db8d21b3442c01b67f43b3",
+          "sha256": "455cbc11b3cade69f362ea0f7c69697cae2f5b46b23a4ba0a5401a1b2f0f86a7",
           "executable": false
         },
         ".agents/skills/writing-for-agents/SKILL-MECHANICS.md": {
           "type": "file",
-          "sha256": "c768e6307c7c10728c401c213f2c4ba71c542127eeb7ad2956aabd15a0fa0059",
+          "sha256": "97e350a3dbcf06bfe958fdf0764369ff373761a8b5c3056dbd10b6478ecee51d",
           "executable": false
         },
         ".agents/skills/writing-for-agents/SKILL.md": {
@@ -4980,7 +5115,7 @@
         },
         ".github/scripts/validate.mjs": {
           "type": "file",
-          "sha256": "ba298cfed877e125c274808a16aa33d3ab8939a7a96c6a8a50acb366a34d4a56",
+          "sha256": "1df72fc54dd090042c3b803368d779cf8ab8ae8e3eac1cb98911f3b05ece4af6",
           "executable": false
         },
         ".github/workflows/deploy-site.yml": {
@@ -4990,12 +5125,12 @@
         },
         ".github/workflows/issue-contracts.yml": {
           "type": "file",
-          "sha256": "12259993d462dc9e0f7915a4142b68ab16dcbef0b70e8de2b47d2a650d42ae8a",
+          "sha256": "d7633de46b96cb7c8086c881a0be67d523e1134caa14420e2025afe2f8820931",
           "executable": false
         },
         ".github/workflows/pr-metadata.yml": {
           "type": "file",
-          "sha256": "4b39ef848f5aaf887d0fa2f4e154534b247318fe8b81b413baca2a58b0122dc1",
+          "sha256": "fb3629bf7df1ecb16607247e75287a148cbe54f72944ad5f71f1e2f38a887791",
           "executable": false
         },
         ".github/workflows/release.yml": {
@@ -5005,12 +5140,12 @@
         },
         ".github/workflows/sandbox-image.yml": {
           "type": "file",
-          "sha256": "0078387a573507d5c8b97adb5d53c5fd13e33fd2c640ab8870c06bf02c5dff69",
+          "sha256": "8860c64b4af257fce92066c971989327566371f1664d6e7c13b5d0bf09225924",
           "executable": false
         },
         ".github/workflows/standards-update.yml": {
           "type": "file",
-          "sha256": "0a83bd932b528b37f817acfeae56cfc35728a95ecd373e868bc8dceecfbb1226",
+          "sha256": "a32adef9ed68ae32b0569529c95653b6e747284edc6945100490bac48f46800b",
           "executable": false
         },
         ".github/workflows/validate.yml": {
@@ -5030,7 +5165,7 @@
         },
         ".oxlintrc.json": {
           "type": "file",
-          "sha256": "5431ea016af09bcb3c54812b59bf0f4c4dbdc5dbf00aaeb36c2ad4ff57f2b131",
+          "sha256": "41799a706c7ad803bf0abf7607d2de3863ec91f776962675a03f5baea7fc5138",
           "executable": false
         },
         ".prettierignore": {
@@ -5045,7 +5180,7 @@
         },
         ".scriptorium/config.json": {
           "type": "file",
-          "sha256": "5229d7eb8c3077471691aae4ed0a1fba8ac6910553d67754cfcfdd2e4c1293c8",
+          "sha256": "8754cf4cda0209ecaf1ea221525c5b0383dd8a9bbc2b538fc85c72fae8c9b0de",
           "executable": false
         },
         "AGENTS.md": {
@@ -5055,12 +5190,12 @@
         },
         "CONTRIBUTING.md": {
           "type": "file",
-          "sha256": "1827dc79bef54fc21abec1a44adde1946683e1299de82809a20718d9f0641156",
+          "sha256": "3c60e0474b997789d1fb1cf604f0c0fc005b82d356d7df60ba54dec99d595988",
           "executable": false
         },
         "GLOSSARY.md": {
           "type": "file",
-          "sha256": "1f05b1b246807adcd5f3ee760b53c7582e3dcdde252ad2cf58e1e6f4927a0d70",
+          "sha256": "c1cf53a5517a2cec7824ebbcc8c9c60629445064c27f3b45e566ed848d899816",
           "executable": false
         },
         "LICENSE": {
@@ -5310,7 +5445,7 @@
         },
         "action/main.ts": {
           "type": "file",
-          "sha256": "ddabdd3aca5b1986a97cc87174e5982fd5c3c255d3eade7fb6990d8274d504c7",
+          "sha256": "a685f0f5890793d1a2ae25e14b5780bd028bb28d40fd3cee171ed7a1d876aaf3",
           "executable": false
         },
         "action/update.ts": {
@@ -5455,7 +5590,7 @@
         },
         "docs/adr/0026-propose-updates-through-one-rolling-pull-request.md": {
           "type": "file",
-          "sha256": "8252057e56cd0aba54efc9185aa31d66aaab3678a0e0d999caafe84bfae1e79e",
+          "sha256": "91371e0624906b889fe9df4d8338b4f109625a9a1943238b17fbe53d95556c4c",
           "executable": false
         },
         "docs/adr/0027-choose-the-platform-inside-each-profile.md": {
@@ -5498,14 +5633,24 @@
           "sha256": "22a3656bfcd502b1996475f5bbf264dc982c3d8daa85da9ff8a624d387eca754",
           "executable": false
         },
+        "docs/adr/0035-bundle-pre-paint-entry-modules.md": {
+          "type": "file",
+          "sha256": "f51b4edbf1014c01a4c0a82f549ecc3baa340799ea4b78daa2e5678600f977d5",
+          "executable": false
+        },
         "docs/adr/0036-keep-one-copy-of-installed-exact-content.md": {
           "type": "file",
           "sha256": "394e61c943e9ce84c6c2897c66016cf4d23432a5153952c25f1eed9e4e578ba6",
           "executable": false
         },
+        "docs/adr/0037-run-rolling-updates-outside-actions.md": {
+          "type": "file",
+          "sha256": "bd6e4c51d93bf079859fca2eadd97f2b2056cfaebbb4bbcdccf04dfbd69623f8",
+          "executable": false
+        },
         "docs/adr/README.md": {
           "type": "file",
-          "sha256": "7215a85fee6fca561beb796696d5aa211de6e24939c9ba2831da3ffdced9bdbf",
+          "sha256": "e7f325fa6098d8217fa7b427800314d52cba60092567fc7937fb8b2a0ad3c0c2",
           "executable": false
         },
         "docs/agents/README.md": {
@@ -5520,7 +5665,7 @@
         },
         "docs/agents/issue-tracker.md": {
           "type": "file",
-          "sha256": "5b850cbe40cf2f4493c87b559a8c1f7aadaac000dcccae55409307d0ff9df57c",
+          "sha256": "1e6f21e4a8c7025c72a630c318b21f3e04a4e08ecedbf766e2397ed948a8f1c7",
           "executable": false
         },
         "docs/agents/project.md": {
@@ -5530,17 +5675,17 @@
         },
         "docs/agents/triage-labels.md": {
           "type": "file",
-          "sha256": "6dcd641788dcf3fba088e082d2ced46fb0731befb071f3c3a572a7e9f8257998",
+          "sha256": "97f7592e861ab22b48fc613b244da1aabf9fca3a4b253037483d02a3933932a0",
           "executable": false
         },
         "docs/development/README.md": {
           "type": "file",
-          "sha256": "60d48574e3323c93dae75fff110fe186a887bf959e350e59f30608e48d95e840",
+          "sha256": "6acffc8673a4e80a0c0b7223fd04be1ebdf96ae74696e0e295cf926ccd66a14e",
           "executable": false
         },
         "docs/development/architecture.md": {
           "type": "file",
-          "sha256": "33ff5776744dff980234460f121b8131b0519919d34f1b1b60e990b21f2cd977",
+          "sha256": "1c1ec37afb845115097666eb17205b710cfa15000d79f499c0f7759962c0350e",
           "executable": false
         },
         "docs/development/release.md": {
@@ -5595,12 +5740,12 @@
         },
         "docs/usage/guides/author-a-source.md": {
           "type": "file",
-          "sha256": "baa97b4e7acf2f89a3a8b8280bd5443ce6ea33e4a4f0e6824a54f54763d89a01",
+          "sha256": "ace94d182db1058bcfef39cf57a9cd86c51d4f5cdbd758d04d6107e5db29c25b",
           "executable": false
         },
         "docs/usage/guides/automated-updates.md": {
           "type": "file",
-          "sha256": "ba56e19c783f4c56e226df87e747273689334c22e74ff9704ab1d51dc3c3326f",
+          "sha256": "9726e8ab5792ef4a5dfa5251226a433651b98d47a68e3e50034b25952da99614",
           "executable": false
         },
         "docs/usage/guides/find-sources.md": {
@@ -5610,7 +5755,7 @@
         },
         "docs/usage/guides/install.md": {
           "type": "file",
-          "sha256": "14b788e0856e1ec8b1e58defc5b127e9da2d67a6cd37c77dc4257f33e6960e35",
+          "sha256": "4567d3423dae82975393c847d91861db2eaf8ab6a8803521532f6561c46aab4d",
           "executable": false
         },
         "docs/usage/guides/run-checks.md": {
@@ -5640,12 +5785,12 @@
         },
         "docs/usage/reference/author-format.md": {
           "type": "file",
-          "sha256": "d8fe3848f81938fc7d186160728b33a8915551d6dc297057d43c1a3eff4a334b",
+          "sha256": "dc5f4f128a4ac6d0e9a871777eb3f08e754d0eb17ce29fdbdb2cd791b07b2d63",
           "executable": false
         },
         "docs/usage/reference/available-updates.md": {
           "type": "file",
-          "sha256": "9125d3afd703707e654ae70d29cd334fb3d2817e5f750402b80a2f7fffa27514",
+          "sha256": "b10e0f7ba25c0833b08847790ce5a1c14e9deafe0eb2235b4efbcf02636e90e2",
           "executable": false
         },
         "docs/usage/reference/check.md": {
@@ -5770,7 +5915,7 @@
         },
         "operations/lib/canonical-labels.mjs": {
           "type": "file",
-          "sha256": "811395a0625754735c2b2e9533d335f769d7610d24fb9dcf19ff0c95a8facf6a",
+          "sha256": "5cbff3cc62b3276823d787d269a4eaf5e9649920f54bb6d73dfffcc713b5147d",
           "executable": false
         },
         "operations/lib/factory-labels.mjs": {
@@ -5785,7 +5930,7 @@
         },
         "package.json": {
           "type": "file",
-          "sha256": "d43bb4a0b5647b32aa70ba4ac35f50cb19e5607e56382bfcf6600b2dd181d0c3",
+          "sha256": "75b31b0c5127688fbeaa348b0cddac7949c4903e278e21daf250ed6c16e1da28",
           "executable": false
         },
         "pnpm-lock.yaml": {
@@ -5810,12 +5955,12 @@
         },
         "scripts/issue-contract-sources.mjs": {
           "type": "file",
-          "sha256": "c42a91c91491bb74a6053aa290f73aba67a4768b6048a0d056b1c22c523473fd",
+          "sha256": "2e0fb5ef7f00995d1a69bb617a6cdb7d92e19e403f477bbc7c217ec09e60aa61",
           "executable": false
         },
         "scripts/issue-contract-store.mjs": {
           "type": "file",
-          "sha256": "1e15c9b40cfcbfcbd2186e7ec3d080bbf2fa10e576bcd8ee43a01b5adb1fb49e",
+          "sha256": "5da91198d8cd83f4114377e24ecbd336530777e5b8de27f59128c4ec3df17909",
           "executable": false
         },
         "scripts/pack-package.ts": {
@@ -5850,12 +5995,12 @@
         },
         "site/README.md": {
           "type": "file",
-          "sha256": "33a130ecf59f69e1164479afdb7ea36faab45167bcaa435bab2ff0ac5bc6cfd0",
+          "sha256": "01232dc8e8d19e1bbbc6e161a8fdbc948a68d792be7daa9b7f3f53c1480ee409",
           "executable": false
         },
         "site/astro.config.mjs": {
           "type": "file",
-          "sha256": "c9bd2e22a9e9cfdddd8ab5efb2a479f8eb9591d2e4106e2674338e3eb9c77f56",
+          "sha256": "d060fce2bae805dc75754230dabcb1e0171ac7193493474c0ecb5a4e297052a2",
           "executable": false
         },
         "site/components.json": {
@@ -6000,7 +6145,7 @@
         },
         "site/src/components/LocaleScript.astro": {
           "type": "file",
-          "sha256": "d88e8a4b3d457f505e0cc0182fea14211f57c7e0e24d39a50289829c5f98c409",
+          "sha256": "8cc67cedd9850f6beea332bd4ff2af2e2346d77897c4a59c07004fb966336efa",
           "executable": false
         },
         "site/src/components/SupportLine.astro": {
@@ -6100,7 +6245,7 @@
         },
         "site/src/components/docs/ThemeProvider.astro": {
           "type": "file",
-          "sha256": "8de277b73b83165e959adae79fd9bf420172aaa5e308c779aeca31d51416e027",
+          "sha256": "18c4e0cfa476a31d9dc97109f529f3e2d99ba6de3d651ac57bec9c65f3253753",
           "executable": false
         },
         "site/src/components/docs/ThemeSelect.astro": {
@@ -6145,12 +6290,12 @@
         },
         "site/src/components/sign/arrow.tsx": {
           "type": "file",
-          "sha256": "b7811caa9abaecf60d8def09c799f1474c074bbfc4a0b644bb43123fd9790eb9",
+          "sha256": "b424283f935d3f7336d154ee77be0658981b610996df9dea84f4477701a5fa03",
           "executable": false
         },
         "site/src/components/sign/assembly.tsx": {
           "type": "file",
-          "sha256": "c7dd5151aa8144026e06320840664800e8e9f1b6f5fd0bd2e4ee219766c43756",
+          "sha256": "b38c4c9cbc3e768348573ff7097edf7895ee9936687147c9ff49961149db4b13",
           "executable": false
         },
         "site/src/components/sign/face.tsx": {
@@ -6160,7 +6305,7 @@
         },
         "site/src/components/sign/fit-name.ts": {
           "type": "file",
-          "sha256": "8860482e800e7dfa63b524d52fced35866aff076e76510f80da0fbdb7c0df157",
+          "sha256": "b28bbf6507d74ddc54047c18d57f147db740a3b8abe97bc930bb8706d46c6f8a",
           "executable": false
         },
         "site/src/components/sign/light.css": {
@@ -6170,17 +6315,22 @@
         },
         "site/src/components/sign/posts.ts": {
           "type": "file",
-          "sha256": "9968961e2af204513961a44e93ac7090fbf978e328dada8b12c345c5742d4bc8",
+          "sha256": "10d13cda027ff3ea4df225273af9cb9338c6cd8142bf2a69ce8acc3ea0f69b3e",
+          "executable": false
+        },
+        "site/src/components/sign/rail-curve.ts": {
+          "type": "file",
+          "sha256": "c5a66f42ebc3316d51c6295e92e5cc83cdc9e82cbd6fa620d64a35fd6c277afb",
           "executable": false
         },
         "site/src/components/sign/rail.tsx": {
           "type": "file",
-          "sha256": "30845e7d5a14ce7be9a28520dc54085d956a149777b9b20dc473fb3466581dcf",
+          "sha256": "edfbbf947aec4a222bf042d0c5d66e6fb450201201b0f34af0098c9daa515d8b",
           "executable": false
         },
         "site/src/components/sign/rig.ts": {
           "type": "file",
-          "sha256": "90021ea8f2897e9f8119e6c16f25741b28f5bd3563eca48a1467792b344dc874",
+          "sha256": "6e2c087b689567f9706e2152bac4781a02159b540708784d845080caf9bc11f4",
           "executable": false
         },
         "site/src/components/sign/sign.css": {
@@ -6308,9 +6458,14 @@
           "sha256": "5d0cda910d734e4895bad7deec2a67425b068943a143db1e239f3926076f2dec",
           "executable": false
         },
+        "site/src/env.d.ts": {
+          "type": "file",
+          "sha256": "d482a8fed6e83ddba94e6e83ba2561f56fe551b44f1cd35262657e364714c1e7",
+          "executable": false
+        },
         "site/src/i18n/choice.ts": {
           "type": "file",
-          "sha256": "87acb19ef8f508157f925a62be542b761a979d9b191485a4540e2dc3c1d63751",
+          "sha256": "149d7bf6f7d466a95e76a46290be86bdc8ad0bcf91f0e6d66123b0ecd8dbfa09",
           "executable": false
         },
         "site/src/i18n/format.ts": {
@@ -6465,7 +6620,7 @@
         },
         "site/src/layouts/base.astro": {
           "type": "file",
-          "sha256": "06ea080f059938678368c5a7294b52c03c51ba92aed9109ffb1c39d7f8672419",
+          "sha256": "a8d20ca07ec6b91494b5295dcfcf6a4f7e7d3fa276e70e6cd3a0d49d79156ecd",
           "executable": false
         },
         "site/src/lib/adopter-counts.ts": {
@@ -6518,6 +6673,11 @@
           "sha256": "fe54e7e035839f9b5b2472580ff8f8e52e10273d596e7c78d710896af2f4ba9d",
           "executable": false
         },
+        "site/src/lib/prepaint.ts": {
+          "type": "file",
+          "sha256": "0e3e28de04361505105fc7cc28ec623a95c181ec3a6cf22524c2db1c68b83acc",
+          "executable": false
+        },
         "site/src/lib/search-report.ts": {
           "type": "file",
           "sha256": "ff38eeb07121db32507ab1b998f20f2c37771ed9cf28c541fe4bc7af37699545",
@@ -6555,7 +6715,7 @@
         },
         "site/src/lib/theme-core.ts": {
           "type": "file",
-          "sha256": "bfaca7510de617e41c62fe24425841bf3e6c5c44f5160a7f61ad8f1d73e04bd4",
+          "sha256": "6c2d47146390908fb18aa5d705363c11dfbce08f83f77480c8e32af017c480e1",
           "executable": false
         },
         "site/src/lib/theme.ts": {
@@ -6575,7 +6735,7 @@
         },
         "site/src/pages/[...locale]/index.astro": {
           "type": "file",
-          "sha256": "c4849626b43cc2d2e62a0a8eebeb1e8c9797482f84a5d4915ebd72e4f433c206",
+          "sha256": "1d74084214748754bf512f7c3dd78e0d90f34ab0159bcff64a5b825680ddba74",
           "executable": false
         },
         "site/src/pages/[...locale]/sources/[owner]/[repo].astro": {
@@ -6596,6 +6756,26 @@
         "site/src/pages/sources/[owner]/[repo]/prompt.txt.ts": {
           "type": "file",
           "sha256": "ce1e7980ccc90e499f872c60a9df7ab5394f4f951190adcad7e3e1abc8bed80d",
+          "executable": false
+        },
+        "site/src/prepaint/docs-theme.ts": {
+          "type": "file",
+          "sha256": "ddf7690687a5771b2dd25ff62428671c46bf68deea27a3b1accfd22d9b0250b9",
+          "executable": false
+        },
+        "site/src/prepaint/locale.ts": {
+          "type": "file",
+          "sha256": "26b9f594665f3c9af7d72f516d1eb833c4983d8ab40d2eb77a49cfd93296f6be",
+          "executable": false
+        },
+        "site/src/prepaint/rest.ts": {
+          "type": "file",
+          "sha256": "16d5d5d153b24a458d03612ada0d9e70b9e9bef95d0bd8ab0f9b63f4de29363c",
+          "executable": false
+        },
+        "site/src/prepaint/theme.ts": {
+          "type": "file",
+          "sha256": "8eaa8cc0d1d3f5cabcad1fd649361feb3ddd8d7aa9bd0ff5c4d6529755dcfff4",
           "executable": false
         },
         "site/src/styles/docs-components.css": {
@@ -6645,12 +6825,7 @@
         },
         "site/test/browser.ts": {
           "type": "file",
-          "sha256": "458dde626776177cf9073f8d82eb3332c7404c9f9c49a59ef9b8e48c2fd3878b",
-          "executable": false
-        },
-        "site/test/crawlability.test.ts": {
-          "type": "file",
-          "sha256": "eaa2717cbdbc804413791c8390a6fecb4d2352d7efd329d5458faac271a2bb6b",
+          "sha256": "6947cd455fea91ed3b5c0b047a8a08c3b2557fab9aabf29afb96dbb686ab0897",
           "executable": false
         },
         "site/test/docs-description.test.ts": {
@@ -6670,7 +6845,7 @@
         },
         "site/test/docs.test.ts": {
           "type": "file",
-          "sha256": "a2bd604633066de103d2e2299cc4c75e779967cded9290e25a4a3ed175f24efb",
+          "sha256": "ca2257e04063067f21d5c981ebe128b4b3c16d229a33fe017f88646b838683b4",
           "executable": false
         },
         "site/test/fixture-watchdog.ts": {
@@ -6720,7 +6895,7 @@
         },
         "site/test/locale-choice.test.ts": {
           "type": "file",
-          "sha256": "5c6516f6e7a5c562bde17c6089a77799e2b57d4d0f91dd72ee379bbfc1ad9b7e",
+          "sha256": "776b482994a5d06fb35e619ca8072f43d7a2bd2d02e289cc7ec104e4a79e6442",
           "executable": false
         },
         "site/test/messages.test.ts": {
@@ -6730,12 +6905,22 @@
         },
         "site/test/pages.test.ts": {
           "type": "file",
-          "sha256": "c53c59d6d5686b864ab6a0fae022749df40ab804598878b9041c2cd44ae2b5a7",
+          "sha256": "f98c9eb4080e32b129bcffbb7256b645721a7a9c4912c047844a5ac3d1d8d50e",
           "executable": false
         },
         "site/test/phone-layout.test.ts": {
           "type": "file",
-          "sha256": "00407d03352c681bb7b59d8281a61f9443ab90b4375307e280f25dd1919c0989",
+          "sha256": "c5c23f90355b2505dec48177e5a196fee455f6d830fa2b2ff20550177543ec62",
+          "executable": false
+        },
+        "site/test/prepaint-scripts.ts": {
+          "type": "file",
+          "sha256": "cb20012dbd20d76d11e0c52179fd65c0cb2a6b05eb89d077499471150f1617e8",
+          "executable": false
+        },
+        "site/test/prepaint.test.ts": {
+          "type": "file",
+          "sha256": "8654f1dfe726320148c4f99b65005490b7480d0a014204cbb7d41eb7a792a1c5",
           "executable": false
         },
         "site/test/pseudo-locale.test.ts": {
@@ -6760,12 +6945,17 @@
         },
         "site/test/sign-beam.test.ts": {
           "type": "file",
-          "sha256": "0e564a66e558cee2d2658b2b95dbe561fd42e5286e5b030866def2e5b1277df9",
+          "sha256": "80030d719a88d2fde3977aaeff7e8057255f51b3c64b801736b0bc391d7f64f2",
           "executable": false
         },
         "site/test/sign-clamps.test.ts": {
           "type": "file",
-          "sha256": "bcfd161af0837d898044ced909cd9bee099a7f314074f4e0dee9190c5ed39171",
+          "sha256": "1f575a6ce44d5a1b5de10d5ca10344756a814f12d0a63705576c3dd5f627a575",
+          "executable": false
+        },
+        "site/test/site-browser.ts": {
+          "type": "file",
+          "sha256": "ab55a20d1bbfd386c7ccd15ca11eee8a311a406e0e25bcec2d81a563a0ef56c0",
           "executable": false
         },
         "site/test/social.test.ts": {
@@ -6795,7 +6985,7 @@
         },
         "site/test/theme.test.ts": {
           "type": "file",
-          "sha256": "b055c34884ff00266d73d4dfc666e51d5667d487ce805b6e6be81a3c140dfde4",
+          "sha256": "577655d48d8fe2ec81ec5e2d7471fb11b641d1212d7091ba95de3f6cbabeb677",
           "executable": false
         },
         "site/test/translations.test.ts": {
@@ -6830,7 +7020,7 @@
         },
         "skills/author-standards/references/cli.md": {
           "type": "file",
-          "sha256": "57aab1b6d9c1c07fc537e6b09315a087fb0b21863d29c5e8a2c599d35b2989b9",
+          "sha256": "bdc74a06baff94b3b16644e3b12d19dbaf09fa4bc3b147f4ea5966f694287f54",
           "executable": false
         },
         "skills/author-standards/references/operations.md": {
@@ -6850,7 +7040,7 @@
         },
         "skills/repository-standards/SKILL.md": {
           "type": "file",
-          "sha256": "4e331d32a27f003027cfbcfce376f49c8e0743142dc6cd653fe7e31052f61450",
+          "sha256": "155f474ba7cd42b6d0e3d2369156bd9be9d58d8d9f42e45073906cb60331dd97",
           "executable": false
         },
         "skills/repository-standards/agents/openai.yaml": {
@@ -6890,7 +7080,7 @@
         },
         "src/adoption.ts": {
           "type": "file",
-          "sha256": "fce1806f6d7ec6f7d9dd7b0e5a37f6dcc451fa9bc01c0ce59cc6daec049546af",
+          "sha256": "aa80dab6c3a7b6779e8fd68ce1bdcdd2c0e8285b346bde8e8d39203e0ae6eb67",
           "executable": false
         },
         "src/assessment.ts": {
@@ -6940,12 +7130,12 @@
         },
         "src/formats.ts": {
           "type": "file",
-          "sha256": "997ba541a20a8c9890ed894ba53277d7939b797de2134962477b58028d185937",
+          "sha256": "c2745102a0bfcac1e6a02341894d20f413e1216ccac2ed9401cf19ab7cf467ff",
           "executable": false
         },
         "src/inspection.ts": {
           "type": "file",
-          "sha256": "5ccb06301fa03cf436134e0c0eee45f28c0bd9c9db4254ecab7ee6c7754901e9",
+          "sha256": "d0ad3cfba7c7fa788b96190148237b4de0328ec4bb1ce104137459fa30a97c10",
           "executable": false
         },
         "src/installation.ts": {
@@ -6960,12 +7150,12 @@
         },
         "src/observation.ts": {
           "type": "file",
-          "sha256": "f4126883da500f95e57044130fa691dae8e4cebfbf0b430aea507ec7f17d01a5",
+          "sha256": "6a691f310f485d9a2cdaccf77a62a3a4c1dd13994a30dfecce46ad554012d8a3",
           "executable": false
         },
         "src/outdated.ts": {
           "type": "file",
-          "sha256": "aa3971b3ffd6472bb55b51ac94c04916c2b6c94c281ffc8ba0799042aa4b9e78",
+          "sha256": "37acab80c96bde4ca332eb8c90f274ff7a1ca5e8245bc96be88e10a53b8c4bdd",
           "executable": false
         },
         "src/paths.ts": {
@@ -6981,6 +7171,11 @@
         "src/preserved-run.ts": {
           "type": "file",
           "sha256": "bed9dd2ff396aeaddf780a84f96e7c16d1c1a51694b5180cff0dbb659cf6f4f8",
+          "executable": false
+        },
+        "src/probe.ts": {
+          "type": "file",
+          "sha256": "df9d4517db3f52666c8af1be15e070550f5df8caf2bea16d0e757128c8746ce1",
           "executable": false
         },
         "src/process-identity.ts": {
@@ -7010,7 +7205,7 @@
         },
         "src/resolver.ts": {
           "type": "file",
-          "sha256": "a5359da93266939974cf00e96f38be4a920b052d3603fd87a4d846b97642ae53",
+          "sha256": "125e7659188de1f17f15ecefa92c6722b85f0aa9466e46d3c1efbc2b9631c315",
           "executable": false
         },
         "src/retained-source.ts": {
@@ -7055,7 +7250,7 @@
         },
         "src/summary.ts": {
           "type": "file",
-          "sha256": "1a685a3d6be60715c8164eb411bd420bf3b34ec83a9286eef884668c3cfc76fc",
+          "sha256": "269174ca86bd384232f67f51e2641969dd5b3fba82708e26e6d8933ec87c501b",
           "executable": false
         },
         "src/target-ownership.ts": {
@@ -7275,7 +7470,7 @@
         },
         "test/outdated.test.ts": {
           "type": "file",
-          "sha256": "b128f72582e8ca9911ef8245acb33752291484510ff6330f5a797853780a4717",
+          "sha256": "4f5cc671da9d9a160b0ad4a797f830573e5bc8e26eba5186c2f5e3c4d47b6d2b",
           "executable": false
         },
         "test/path-validation.test.ts": {
@@ -7291,6 +7486,11 @@
         "test/pr-metadata.ts": {
           "type": "file",
           "sha256": "5a6709e58f1e0b90ef640c02b437c46068f909f2c20ac7560e907dffd9d1464c",
+          "executable": false
+        },
+        "test/probe-diagnostics.test.ts": {
+          "type": "file",
+          "sha256": "373cc0349f040ab38d4ab2d6cac3c04261854adf4adbe1ed67c9c68f319f3f1e",
           "executable": false
         },
         "test/process-groups.test.ts": {
@@ -7325,7 +7525,7 @@
         },
         "test/release.test.ts": {
           "type": "file",
-          "sha256": "71a39a17f2585c61fc135f2c69e56c5e9ed35802a132942307e818f115fbc334",
+          "sha256": "746fa183ced9eb6c115fd5bba2fcfcf6d979d67e675ad93f4cb32e3107cee75b",
           "executable": false
         },
         "test/remote-fixture.ts": {
@@ -7380,7 +7580,7 @@
         },
         "test/source-validation.test.ts": {
           "type": "file",
-          "sha256": "58b6ab4d94baea60a5ad3771f51e82ddaded7857d1480eef59239dff94f3ff05",
+          "sha256": "177076e43d3a23ac89f459e4d71eaeff92fe3d2a8200c28f9854dd6199f5d304",
           "executable": false
         },
         "test/status.test.ts": {
@@ -7415,7 +7615,7 @@
         },
         "test/update-action.test.ts": {
           "type": "file",
-          "sha256": "e52d7620c9237712b8152bd8a885b7e127cb7b50023b7b72cfa6377896c6c12c",
+          "sha256": "a6f4b9a1316a0e2accc7b1f5289a514d043413e7179ac81d79d4e36ee62b7ac6",
           "executable": false
         },
         "test/update-class.test.ts": {
@@ -7426,6 +7626,11 @@
         "test/update.test.ts": {
           "type": "file",
           "sha256": "58637801e199f32f70d9ae2a5b6360313856178248c0da7e7448a49d649beecf",
+          "executable": false
+        },
+        "tsconfig.action.build.json": {
+          "type": "file",
+          "sha256": "625f4f7ae13eb81087b302ba0fd84198380ea8bb7d9b658977edbc4d7210ad35",
           "executable": false
         },
         "tsconfig.build.json": {
@@ -7490,12 +7695,12 @@
         },
         "vendor/repo-canon/validate-issue-contract.mjs": {
           "type": "file",
-          "sha256": "8269294034982636fe70ae352e4066074d27f31f2c25f6062a11f449d342fd8a",
+          "sha256": "7a9d3b1f357ae6762bdcd96a4e6601fa97a4d5bbcc6606aa32c68490732919c1",
           "executable": false
         },
         "vendor/repo-canon/validate.mjs": {
           "type": "file",
-          "sha256": "4e200a90252579cad398b74cbe56e3588f98dcdc36e71de59c38941cfeba986e",
+          "sha256": "080011f48aab2344c3ca10e48e42962058e93968ab4e82d5ecc2ab28818da0d0",
           "executable": false
         }
       },
@@ -7530,6 +7735,7 @@
           "skills",
           "src",
           "test",
+          "tsconfig.action.build.json",
           "tsconfig.build.json",
           "tsconfig.json",
           "vendor"
@@ -7566,6 +7772,8 @@
           ".agents/skills/babysit/CREDITS.md",
           ".agents/skills/babysit/SKILL.md",
           ".agents/skills/babysit/body-links.mjs",
+          ".agents/skills/babysit/branch-update.mjs",
+          ".agents/skills/babysit/declared-deletions.mjs",
           ".agents/skills/babysit/merge.mjs",
           ".agents/skills/babysit/owner-gates.mjs",
           ".agents/skills/babysit/platform.mjs",
@@ -8023,7 +8231,9 @@
           "docs/adr/0032-open-the-phone-nav-as-a-sheet-under-the-header.md",
           "docs/adr/0033-keep-astro-for-content-and-static-sites.md",
           "docs/adr/0034-select-check-location-beside-platform.md",
+          "docs/adr/0035-bundle-pre-paint-entry-modules.md",
           "docs/adr/0036-keep-one-copy-of-installed-exact-content.md",
+          "docs/adr/0037-run-rolling-updates-outside-actions.md",
           "docs/adr/README.md"
         ],
         "docs/agents": [
@@ -8230,10 +8440,12 @@
         "site/src": [
           "site/src/components",
           "site/src/content.config.ts",
+          "site/src/env.d.ts",
           "site/src/i18n",
           "site/src/layouts",
           "site/src/lib",
           "site/src/pages",
+          "site/src/prepaint",
           "site/src/styles"
         ],
         "site/src/components": [
@@ -8287,6 +8499,7 @@
           "site/src/components/sign/fit-name.ts",
           "site/src/components/sign/light.css",
           "site/src/components/sign/posts.ts",
+          "site/src/components/sign/rail-curve.ts",
           "site/src/components/sign/rail.tsx",
           "site/src/components/sign/rig.ts",
           "site/src/components/sign/sign.css",
@@ -8383,6 +8596,7 @@
           "site/src/lib/format.ts",
           "site/src/lib/hydration.ts",
           "site/src/lib/load-catalogue.ts",
+          "site/src/lib/prepaint.ts",
           "site/src/lib/search-report.ts",
           "site/src/lib/section-ids.ts",
           "site/src/lib/settled.ts",
@@ -8420,6 +8634,12 @@
         "site/src/pages/sources/[owner]/[repo]": [
           "site/src/pages/sources/[owner]/[repo]/prompt.txt.ts"
         ],
+        "site/src/prepaint": [
+          "site/src/prepaint/docs-theme.ts",
+          "site/src/prepaint/locale.ts",
+          "site/src/prepaint/rest.ts",
+          "site/src/prepaint/theme.ts"
+        ],
         "site/src/styles": [
           "site/src/styles/docs-components.css",
           "site/src/styles/docs.css",
@@ -8433,7 +8653,6 @@
           "site/test/adopter-workflow.test.ts",
           "site/test/adopters.test.ts",
           "site/test/browser.ts",
-          "site/test/crawlability.test.ts",
           "site/test/docs-description.test.ts",
           "site/test/docs-palette.ts",
           "site/test/docs-theme.test.ts",
@@ -8449,12 +8668,15 @@
           "site/test/messages.test.ts",
           "site/test/pages.test.ts",
           "site/test/phone-layout.test.ts",
+          "site/test/prepaint-scripts.ts",
+          "site/test/prepaint.test.ts",
           "site/test/pseudo-locale.test.ts",
           "site/test/pseudo.test.ts",
           "site/test/search-report.test.ts",
           "site/test/section-ids.test.ts",
           "site/test/sign-beam.test.ts",
           "site/test/sign-clamps.test.ts",
+          "site/test/site-browser.ts",
           "site/test/social.test.ts",
           "site/test/source-page.test.ts",
           "site/test/structured-data.test.ts",
@@ -8536,6 +8758,7 @@
           "src/paths.ts",
           "src/platforms.ts",
           "src/preserved-run.ts",
+          "src/probe.ts",
           "src/process-identity.ts",
           "src/read-only.ts",
           "src/recorded-state.ts",
@@ -8600,6 +8823,7 @@
           "test/path-validation.test.ts",
           "test/platform-selection.test.ts",
           "test/pr-metadata.ts",
+          "test/probe-diagnostics.test.ts",
           "test/process-groups.test.ts",
           "test/process-path.ts",
           "test/public-update.test.ts",
@@ -9121,6 +9345,9 @@
         "site/src/pages/sources/[owner]/[repo]": {
           "type": "directory"
         },
+        "site/src/prepaint": {
+          "type": "directory"
+        },
         "site/src/styles": {
           "type": "directory"
         },
@@ -9200,7 +9427,7 @@
         },
         "info": {
           "type": "file",
-          "sha256": "6671fe83b7a07c8932ee89164d1f2793b2318058eb8b98dc5c06ee0a5a3b0ec1",
+          "sha256": "321dffcb77a68a6c079d35da12944866b895b4cc9fb3b1fae72fe9468c7eafeb",
           "executable": false
         },
         ".gitignore": {
@@ -9675,6 +9902,9 @@
         "site/src/pages/sources/[owner]/[repo]/.gitignore": {
           "type": "missing"
         },
+        "site/src/prepaint/.gitignore": {
+          "type": "missing"
+        },
         "site/src/styles/.gitignore": {
           "type": "missing"
         },
@@ -9747,5 +9977,14 @@
       }
     }
   },
-  "scopeChanges": []
+  "scopeChanges": [
+    {
+      "id": "documentation",
+      "additions": [
+        "docs/adr/0035-bundle-pre-paint-entry-modules.md",
+        "docs/adr/0037-run-rolling-updates-outside-actions.md"
+      ],
+      "removals": []
+    }
+  ]
 }

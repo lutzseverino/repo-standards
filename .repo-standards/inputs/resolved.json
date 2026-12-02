@@ -122,7 +122,9 @@
           "docs/adr/0032-open-the-phone-nav-as-a-sheet-under-the-header.md",
           "docs/adr/0033-keep-astro-for-content-and-static-sites.md",
           "docs/adr/0034-select-check-location-beside-platform.md",
+          "docs/adr/0035-bundle-pre-paint-entry-modules.md",
           "docs/adr/0036-keep-one-copy-of-installed-exact-content.md",
+          "docs/adr/0037-run-rolling-updates-outside-actions.md",
           "docs/adr/README.md",
           "docs/development/README.md",
           "docs/development/architecture.md",
@@ -197,6 +199,14 @@
       }
     },
     {
+      "id": "factory-sandbox-image-command",
+      "checks": [],
+      "fixes": [],
+      "kind": "file",
+      "target": "vendor/repo-canon/sandbox-image.mjs",
+      "exact": "vendor/repo-canon/sandbox-image.mjs"
+    },
+    {
       "id": "factory-sandbox-image-workflow",
       "check-locations": [
         "github"
@@ -245,7 +255,8 @@
             "executable": "node",
             "script": "operations/check-required-checks.mjs",
             "resources": [
-              ".agents/skills/babysit/required-checks.mjs"
+              ".agents/skills/babysit/required-checks.mjs",
+              ".agents/skills/babysit/trusted-result-account.mjs"
             ],
             "arguments": []
           },
@@ -539,6 +550,18 @@
       "exact": "vendor/parse5/README.md"
     },
     {
+      "id": "planning",
+      "checks": [],
+      "fixes": [],
+      "kind": "repository",
+      "guidance": "guidance/planning.md",
+      "rules": "rules/planning.md",
+      "targets": {
+        "paths": [],
+        "directories": []
+      }
+    },
+    {
       "id": "postern-bundle",
       "checks": [],
       "fixes": [],
@@ -782,6 +805,14 @@
       "kind": "skill",
       "name": "prototype",
       "source": ".agents/skills/prototype"
+    },
+    {
+      "id": "skill-release",
+      "checks": [],
+      "fixes": [],
+      "kind": "skill",
+      "name": "release",
+      "source": ".agents/skills/release"
     },
     {
       "id": "skill-research",

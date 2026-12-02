@@ -1,8 +1,9 @@
 format: repo-standards/v2
 name: repo-canon
 description: Repository documentation, contribution, agent workflow, and GitHub validation standards
+update-command: npm exec --yes --package @lutzseverino/repo-standards@12.0.0 -- repo-standards-update
 requires:
-  repo-standards: ">=11.0.0"
+  repo-standards: ">=12.0.0"
 
 defaults:
   declarations:
@@ -26,6 +27,12 @@ defaults:
       rules: rules/comments.md
       guidance: guidance/comments.md
       discovery: discovery/comments.md
+
+    planning:
+      kind: repository
+      rules: rules/planning.md
+      guidance: guidance/planning.md
+      discovery: discovery/planning.md
 
     contribution-guidance:
       kind: file
@@ -100,6 +107,7 @@ defaults:
             script: operations/check-required-checks.mjs
             resources:
               - .agents/skills/babysit/required-checks.mjs
+              - .agents/skills/babysit/trusted-result-account.mjs
             arguments: []
           prerequisite:
             version-arguments: ["--version"]
@@ -453,6 +461,11 @@ defaults:
       name: prototype
       source: .agents/skills/prototype
 
+    skill-release:
+      kind: skill
+      name: release
+      source: .agents/skills/release
+
     skill-research:
       kind: skill
       name: research
@@ -650,6 +663,11 @@ profiles:
         rules: rules/factory-sandbox-image.md
         guidance: guidance/factory-sandbox-image.md
 
+      factory-sandbox-image-command:
+        kind: file
+        target: vendor/repo-canon/sandbox-image.mjs
+        exact: vendor/repo-canon/sandbox-image.mjs
+
       factory-sandbox-image-workflow:
         kind: file
         check-locations: [github]
@@ -679,6 +697,7 @@ profiles:
       agent-guidance: { exclude: true }
       bug-report-template: { exclude: true }
       comments: { exclude: true }
+      planning: { exclude: true }
       contribution-guidance: { exclude: true }
       documentation: { exclude: true }
       domain-configuration: { exclude: true }

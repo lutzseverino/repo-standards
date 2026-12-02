@@ -1,6 +1,6 @@
 # Installed rules
 
-These rules come from https://github.com/lutzseverino/repo-canon v0.31.0, profile factory.
+These rules come from https://github.com/lutzseverino/repo-canon v0.33.0, profile factory.
 Repo Standards installs and verifies them; adopt again to change them.
 Run `repo-standards rules <path>` to print the rules that cover a path.
 
@@ -42,7 +42,9 @@ Run `repo-standards rules <path>` to print the rules that cover a path.
   - `docs/adr/0032-open-the-phone-nav-as-a-sheet-under-the-header.md`
   - `docs/adr/0033-keep-astro-for-content-and-static-sites.md`
   - `docs/adr/0034-select-check-location-beside-platform.md`
+  - `docs/adr/0035-bundle-pre-paint-entry-modules.md`
   - `docs/adr/0036-keep-one-copy-of-installed-exact-content.md`
+  - `docs/adr/0037-run-rolling-updates-outside-actions.md`
   - `docs/adr/README.md`
   - `docs/development/README.md`
   - `docs/development/architecture.md`
@@ -80,6 +82,7 @@ Run `repo-standards rules <path>` to print the rules that cover a path.
 - [`git-attributes`](git-attributes.md) covers:
   - `.gitattributes`
 - [`github-repository-configuration`](github-repository-configuration.md) covers the whole repository.
+- [`planning`](planning.md) covers the whole repository.
 - [`project-agent-guidance`](project-agent-guidance.md) covers:
   - `docs/agents/project.md`
 - [`project-readmes`](project-readmes.md) covers:

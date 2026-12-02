@@ -1,10 +1,10 @@
 cli:
   package: "@lutzseverino/repo-standards"
-  version: 11.0.1
+  version: 12.0.0
 standards:
   repository: https://github.com/lutzseverino/repo-canon
-  version: v0.31.0
-  commit: e528a4585cb055b099fdaae298e5b9d7f35a9742
+  version: v0.33.0
+  commit: afcb676d2ff37bdafa97a916ed1a2f665567e006
 profile: factory
 platform: github
 checks: github
