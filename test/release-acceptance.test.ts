@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -295,12 +296,14 @@ test("public adoption skill installation retains quota diagnostics and a recover
 interface AdoptionEvidence extends AcceptanceEvidence {
   kind: string;
   root: string;
+  skill: string;
   tag: string;
   skillRevision: string;
   installer: string;
   command: string[];
   entries: { path: string; type: string }[];
   resources: { path: string; sha256: string }[];
+  unreadable: { path: string; error: string }[];
   releaseResources: { path: string; sha256: string }[];
   metadata: Record<string, string>;
   commands: { status: number; args: string[]; stdout: string }[];
@@ -316,6 +319,8 @@ function adoptionFixture(
     release?: (skill: string) => void;
     // The installer's exit status after it has copied the skill.
     installerStatus?: number;
+    // Installed paths the installer leaves with mode 000 after copying.
+    unreadable?: string[];
   } = {},
 ) {
   const f = fixture(t);
@@ -333,8 +338,9 @@ function adoptionFixture(
     const args = process.argv.slice(2);
     if (args[0] === '--version') console.log('11.19.0');
     else if (args[0] === 'exec') {
-      fs.cpSync(${JSON.stringify(join(f.root, "installed"))},
-        process.env.HOME + '/.agents/skills/' + args[args.indexOf('--skill') + 1], { recursive: true });
+      const skill = process.env.HOME + '/.agents/skills/' + args[args.indexOf('--skill') + 1];
+      fs.cpSync(${JSON.stringify(join(f.root, "installed"))}, skill, { recursive: true });
+      for (const path of ${JSON.stringify(change.unreadable ?? [])}) fs.chmodSync(skill + '/' + path, 0);
       console.log(JSON.stringify({ home: process.env.HOME, codexHome: process.env.CODEX_HOME,
         cwd: process.cwd(), telemetry: process.env.DISABLE_TELEMETRY }));
       if (${change.installerStatus ?? 0}) {
@@ -357,9 +363,15 @@ function adoptionFixture(
     };`,
   );
   const result = f.run("acceptance/install-adoption-skill.ts");
+  const evidence = JSON.parse(
+    readFileSync(f.evidence, "utf8"),
+  ) as AdoptionEvidence;
+  // Let the fixture's cleanup remove what the installer locked.
+  for (const path of change.unreadable ?? [])
+    chmodSync(join(evidence.skill, path), 0o700);
   return {
     result,
-    evidence: JSON.parse(readFileSync(f.evidence, "utf8")) as AdoptionEvidence,
+    evidence,
     // The hashes of the named paths in the copy the installer wrote.
     installedHashes: (paths: readonly string[]) =>
       paths.map((path) => ({
@@ -538,6 +550,69 @@ test("public adoption skill installation records what a failed installer left", 
     installedHashes(["agents/openai.yaml", "SKILL.md"]),
   );
 });
+
+// A mode-000 entry beside the skill must not erase the readable entries and
+// hashes from the record, whether the installer succeeds or fails.
+for (const [name, unreadable, installed, entry] of [
+  [
+    "file",
+    "README.md",
+    (skill: string) => writeFileSync(join(skill, "README.md"), "Extra"),
+    { path: "README.md", type: "file" },
+  ],
+  [
+    "directory",
+    "extra",
+    (skill: string) => {
+      mkdirSync(join(skill, "extra"));
+      writeFileSync(join(skill, "extra/notes.md"), "Extra");
+    },
+    { path: "extra", type: "directory" },
+  ],
+] as const) {
+  for (const installerStatus of [0, 42]) {
+    test(`public adoption skill installation records the readable entries beside an unreadable ${name} when the installer exits ${installerStatus}`, (t) => {
+      if (process.getuid?.() === 0)
+        return t.skip("root reads mode-000 entries, so none is unreadable");
+      const { result, evidence, installedHashes } = adoptionFixture(t, {
+        installed,
+        installerStatus,
+        unreadable: [unreadable],
+      });
+      assert.equal(result.status, 1);
+      assert.equal(evidence.passed, false);
+      assert.match(
+        evidence.failure,
+        installerStatus
+          ? /installer interrupted/
+          : /exactly SKILL\.md and agents\/openai\.yaml/,
+      );
+      assert.match(
+        evidence.nextAction,
+        /acceptance\/install-adoption-skill\.ts.*1\.1\.0.*evidence\.json\.retry-\d+\.json/,
+      );
+      assert.deepEqual(
+        evidence.entries,
+        [
+          { path: ".", type: "directory" },
+          { path: "agents", type: "directory" },
+          { path: "agents/openai.yaml", type: "file" },
+          entry,
+          { path: "SKILL.md", type: "file" },
+        ].sort((a, b) => a.path.localeCompare(b.path)),
+      );
+      assert.deepEqual(
+        evidence.resources,
+        installedHashes(["agents/openai.yaml", "SKILL.md"]),
+      );
+      assert.deepEqual(
+        evidence.unreadable.map(({ path }) => path),
+        [unreadable],
+      );
+      assert.match(evidence.unreadable[0]!.error, /EACCES/);
+    });
+  }
+}
 
 function disableImplicitInvocation(skill: string) {
   const path = join(skill, "agents/openai.yaml");

@@ -31,8 +31,23 @@ const expectedEntries = [
   ...resourcePaths.map((path) => ({ path, type: "file" })),
 ].sort((a, b) => a.path.localeCompare(b.path));
 
-// List every entry under the skill without following symbolic links.
-function entries(directory: string) {
+// List every entry under the skill without following symbolic links and hash
+// its regular files. Each entry is read on its own, so an unreadable one is
+// recorded with its error beside everything that could be read.
+function inventory(skill: string) {
+  const entries: { path: string; type: string }[] = [];
+  const resources: { path: string; sha256: string }[] = [];
+  const unreadable: { path: string; error: string }[] = [];
+  const attempt = (path: string, read: () => void) => {
+    try {
+      read();
+    } catch (error) {
+      unreadable.push({
+        path,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
   const type = (entry: {
     isFile(): boolean;
     isDirectory(): boolean;
@@ -45,29 +60,33 @@ function entries(directory: string) {
         : entry.isDirectory()
           ? "directory"
           : "other";
-  const self = { path: ".", type: type(lstatSync(directory)) };
-  if (self.type !== "directory") return [self];
-  return [
-    self,
-    ...readdirSync(directory, { recursive: true, withFileTypes: true }).map(
-      (entry) => ({
-        path: join(entry.parentPath, entry.name).slice(directory.length + 1),
-        type: type(entry),
-      }),
-    ),
-  ].sort((a, b) => a.path.localeCompare(b.path));
-}
-
-// Hash the regular files among the entries; symbolic links are never followed.
-function hashes(directory: string, list: ReturnType<typeof entries>) {
-  return list
-    .filter(({ type }) => type === "file")
-    .map(({ path }) => ({
-      path,
-      sha256: createHash("sha256")
-        .update(readFileSync(join(directory, path)))
-        .digest("hex"),
-    }));
+  const visit = (path: string, entryType: string) => {
+    entries.push({ path, type: entryType });
+    if (entryType === "file")
+      attempt(path, () =>
+        resources.push({
+          path,
+          sha256: createHash("sha256")
+            .update(readFileSync(join(skill, path)))
+            .digest("hex"),
+        }),
+      );
+    else if (entryType === "directory")
+      attempt(path, () => {
+        for (const entry of readdirSync(join(skill, path), {
+          withFileTypes: true,
+        }))
+          visit(join(path, entry.name), type(entry));
+      });
+  };
+  attempt(".", () => visit(".", type(lstatSync(skill))));
+  const byPath = (a: { path: string }, b: { path: string }) =>
+    a.path.localeCompare(b.path);
+  return {
+    entries: entries.sort(byPath),
+    resources: resources.sort(byPath),
+    unreadable: unreadable.sort(byPath),
+  };
 }
 const session = skillSession({
   helper: "acceptance/install-adoption-skill.ts",
@@ -81,9 +100,12 @@ const installArgs = session.installArgs(session.source(name), name);
 let passed = false;
 let failure: string | undefined;
 let npmVersion: string | undefined;
-let installedEntries: ReturnType<typeof entries> = [];
-let resources: ReturnType<typeof hashes> = [];
-const releaseResources: ReturnType<typeof hashes> = [];
+let installed: ReturnType<typeof inventory> = {
+  entries: [],
+  resources: [],
+  unreadable: [],
+};
+const releaseResources: typeof installed.resources = [];
 const metadata: {
   "disable-model-invocation"?: string | undefined;
   "policy.allow_implicit_invocation"?: string | undefined;
@@ -92,29 +114,25 @@ try {
   npmVersion = run("npm", ["--version"]);
   run("git", ["--version"]);
   await session.resolveRelease();
-  // Record what the installer left before judging it, also when it fails.
-  const collect = () => {
-    installedEntries = entries(skill);
-    resources = hashes(skill, installedEntries);
-  };
   try {
     run("npm", installArgs);
-  } catch (error) {
-    try {
-      collect();
-    } catch {
-      // Keep what was collected; the installer's failure is the one to report.
-    }
-    throw error;
+  } finally {
+    // Record what the installer left before judging it, also when it fails;
+    // the installer's failure stays the one reported.
+    installed = inventory(skill);
   }
-  collect();
   assert.deepEqual(
-    installedEntries,
+    installed.entries,
     expectedEntries,
     `The installed skill must be a directory holding exactly ${resourcePaths.join(" and ")} as regular files`,
   );
+  assert.deepEqual(
+    installed.unreadable,
+    [],
+    "Every installed skill entry must be readable",
+  );
   // Compare with the skill at the commit the release tag resolved to.
-  for (const { path } of resources) {
+  for (const { path } of installed.resources) {
     const bytes = await session.download(
       `https://raw.githubusercontent.com/lutzseverino/repo-standards/${session.revision}/skills/${name}/${path}`,
     );
@@ -124,7 +142,7 @@ try {
     });
   }
   assert.deepEqual(
-    resources,
+    installed.resources,
     releaseResources,
     "The installed skill must match the release's skill byte for byte",
   );
@@ -171,8 +189,9 @@ try {
     tag: `v${version}`,
     skillRevision: session.revision,
     version,
-    entries: installedEntries,
-    resources,
+    entries: installed.entries,
+    resources: installed.resources,
+    unreadable: installed.unreadable,
     releaseResources,
     metadata,
     installer,

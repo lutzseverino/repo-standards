@@ -497,7 +497,7 @@ single-sentence pointer to `adopt`, with the user-named source or Repo Canon
 fallback; and the installation leaves its working directory empty. Its record
 holds the tag, resolved commit, command, installer, Node.js and npm versions, OS
 and architecture, outcome, installed entry types, installed inventory with
-hashes, command output and HTTP
+hashes, each entry it could not read with the error, command output and HTTP
 diagnostics, and on failure the failure and a retry action. The CLI owns all
 adopting-agent guidance. A local-directory installation is candidate evidence
 only.
