@@ -28,6 +28,7 @@ concurrency:
 jobs:
   validate:
     if: ${{ !inputs.verify_published }}
+    # Seam (deferred): Release validation-cell bound; consumers: 1; extract at 3.
     timeout-minutes: 200
     strategy:
       fail-fast: false
