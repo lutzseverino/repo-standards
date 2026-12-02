@@ -184,6 +184,11 @@ jobs:
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: node acceptance/prepare-author.ts "$RELEASE_VERSION" public-author-installation.json
+      - name: Install the adoption skill from the release tag
+        if: ${{ !cancelled() }}
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: node acceptance/install-adoption-skill.ts "$RELEASE_VERSION" public-adoption-installation.json
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -192,4 +197,5 @@ jobs:
             public-api-quota.json
             public-installation.json
             public-author-installation.json
+            public-adoption-installation.json
           if-no-files-found: error

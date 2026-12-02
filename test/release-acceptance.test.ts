@@ -3,11 +3,15 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  chmodSync,
+  cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -246,6 +250,395 @@ for (const retryAfter of [
     assert.match(evidence.failure, /HTTP 429/);
     assert.doesNotMatch(evidence.nextAction, /Wait until|quota exhausted/);
   });
+}
+
+test("public adoption skill installation rejects incomplete arguments before creating evidence", (t) => {
+  const f = fixture(t);
+  writeFileSync(f.preload, "");
+  for (const args of [[], ["1.1.0"], ["v1.1.0", f.evidence]]) {
+    const result = f.run("acceptance/install-adoption-skill.ts", args);
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      /Usage: node acceptance\/install-adoption-skill\.ts <published-version> <evidence\.json>/,
+    );
+    assert.equal(existsSync(f.evidence), false);
+  }
+});
+
+test("public adoption skill installation retains quota diagnostics and a recovery action without the response body", (t) => {
+  const f = fixture(t);
+  writeFileSync(
+    f.preload,
+    `Date.now = () => 1789232918000;
+    globalThis.fetch = async () => new Response('PRIVATE_RESPONSE_BODY', {
+    status: 429, headers: { 'retry-after': '120', 'x-ratelimit-remaining': '0',
+      'x-ratelimit-reset': '1789232978', 'set-cookie': 'PRIVATE_COOKIE' } });`,
+  );
+  const result = f.run("acceptance/install-adoption-skill.ts");
+  assert.equal(result.status, 1, result.stderr);
+  const bytes = readFileSync(f.evidence, "utf8");
+  const evidence = JSON.parse(bytes) as AcceptanceEvidence;
+  assert.equal(evidence.passed, false);
+  assert.match(evidence.downloads[0]!.url, /releases\/tags\/v1\.1\.0$/);
+  assert.equal(evidence.downloads[0]!.headers["retry-after"], "120");
+  assert.match(evidence.failure, /HTTP 429/);
+  assert.match(
+    evidence.nextAction,
+    /Public API quota exhausted\. Wait until 2026-09-12T17:10:38\.000Z.*install-adoption-skill\.ts.*\.retry-/,
+  );
+  assert.doesNotMatch(
+    bytes + result.stderr,
+    /PRIVATE_RESPONSE_BODY|PRIVATE_COOKIE/,
+  );
+});
+
+interface AdoptionEvidence extends AcceptanceEvidence {
+  kind: string;
+  root: string;
+  skill: string;
+  tag: string;
+  skillRevision: string;
+  installer: string;
+  command: string[];
+  entries: { path: string; type: string }[];
+  resources: { path: string; sha256: string }[];
+  unreadable: { path: string; error: string }[];
+  releaseResources: { path: string; sha256: string }[];
+  metadata: Record<string, string>;
+  commands: { status: number; args: string[]; stdout: string }[];
+  scope: string;
+}
+
+// The simulated installer copies `installed` into the isolated global skills
+// directory; simulated HTTP serves `release` as the tagged skill.
+function adoptionFixture(
+  t: TestContext,
+  change: {
+    installed?: (skill: string) => void;
+    release?: (skill: string) => void;
+    // The installer's exit status after it has copied the skill.
+    installerStatus?: number;
+    // Installed paths the installer leaves with mode 000 after copying.
+    unreadable?: string[];
+  } = {},
+) {
+  const f = fixture(t);
+  const revision = "a".repeat(40);
+  for (const copy of ["installed", "release"] as const) {
+    const skill = join(f.root, copy);
+    cpSync(resolve("skills/adopt-repository-standards"), skill, {
+      recursive: true,
+    });
+    change[copy]?.(skill);
+  }
+  f.executable(
+    "npm",
+    `const fs = process.getBuiltinModule('node:fs');
+    const args = process.argv.slice(2);
+    if (args[0] === '--version') console.log('11.19.0');
+    else if (args[0] === 'exec') {
+      const skill = process.env.HOME + '/.agents/skills/' + args[args.indexOf('--skill') + 1];
+      fs.cpSync(${JSON.stringify(join(f.root, "installed"))}, skill, { recursive: true });
+      for (const path of ${JSON.stringify(change.unreadable ?? [])}) fs.chmodSync(skill + '/' + path, 0);
+      console.log(JSON.stringify({ home: process.env.HOME, codexHome: process.env.CODEX_HOME,
+        cwd: process.cwd(), telemetry: process.env.DISABLE_TELEMETRY }));
+      if (${change.installerStatus ?? 0}) {
+        console.error('installer interrupted');
+        process.exit(${change.installerStatus ?? 0});
+      }
+    } else process.exit(77);`,
+  );
+  writeFileSync(
+    f.preload,
+    `import { readFileSync } from 'node:fs';
+    const raw = 'https://raw.githubusercontent.com/lutzseverino/repo-standards/${revision}/skills/adopt-repository-standards/';
+    globalThis.fetch = async (url) => {
+      url = String(url);
+      if (url === 'https://api.github.com/repos/lutzseverino/repo-standards/releases/tags/v1.1.0')
+        return Response.json({ draft: false, prerelease: false });
+      if (url.startsWith(raw))
+        return new Response(readFileSync(${JSON.stringify(join(f.root, "release"))} + '/' + url.slice(raw.length)));
+      return new Response('', { status: 404 });
+    };`,
+  );
+  const result = f.run("acceptance/install-adoption-skill.ts");
+  const evidence = JSON.parse(
+    readFileSync(f.evidence, "utf8"),
+  ) as AdoptionEvidence;
+  // Let the fixture's cleanup remove what the installer locked.
+  for (const path of change.unreadable ?? [])
+    chmodSync(join(evidence.skill, path), 0o700);
+  return {
+    result,
+    evidence,
+    // The hashes of the named paths in the copy the installer wrote.
+    installedHashes: (paths: readonly string[]) =>
+      paths.map((path) => ({
+        path,
+        sha256: createHash("sha256")
+          .update(readFileSync(join(f.root, "installed", path)))
+          .digest("hex"),
+      })),
+  };
+}
+
+test("public adoption skill installation records an isolated release-tag installation", (t) => {
+  const { result, evidence } = adoptionFixture(t);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(evidence.passed, true);
+  assert.equal(
+    evidence.kind,
+    "public adopt-repository-standards release installation",
+  );
+  assert.equal(evidence.tag, "v1.1.0");
+  assert.equal(evidence.skillRevision, "a".repeat(40));
+  assert.equal(evidence.installer, "skills@1.5.25");
+  assert.deepEqual(evidence.command, [
+    "npm",
+    "exec",
+    "--yes",
+    "--registry=https://registry.npmjs.org",
+    "--package=skills@1.5.25",
+    "--",
+    "skills",
+    "add",
+    "https://github.com/lutzseverino/repo-standards/tree/v1.1.0/skills/adopt-repository-standards",
+    "--skill",
+    "adopt-repository-standards",
+    "--global",
+    "--agent",
+    "codex",
+    "--copy",
+    "--yes",
+  ]);
+  assert.deepEqual(evidence.entries, [
+    { path: ".", type: "directory" },
+    { path: "agents", type: "directory" },
+    { path: "agents/openai.yaml", type: "file" },
+    { path: "SKILL.md", type: "file" },
+  ]);
+  assert.deepEqual(evidence.resources.map(({ path }) => path).sort(), [
+    "SKILL.md",
+    "agents/openai.yaml",
+  ]);
+  assert.deepEqual(evidence.resources, evidence.releaseResources);
+  assert.deepEqual(evidence.metadata, {
+    "disable-model-invocation": "false",
+    "policy.allow_implicit_invocation": "true",
+  });
+  assert.match(evidence.scope, /No real-agent or skills\.sh listing claim/);
+  const installation = JSON.parse(
+    evidence.commands.find(({ args }) => args[0] === "exec")!.stdout,
+  ) as { home: string; codexHome: string; cwd: string; telemetry: string };
+  assert.ok(installation.home.startsWith(evidence.root));
+  assert.ok(installation.codexHome.startsWith(installation.home));
+  assert.ok(installation.cwd.startsWith(evidence.root));
+  assert.equal(installation.telemetry, "1");
+});
+
+// Each rejection names the change, the expected failure and, where the record
+// must keep the hashes of a rejected installation, the regular files to hash.
+const rejections: [
+  string,
+  Parameters<typeof adoptionFixture>[1],
+  RegExp,
+  string[]?,
+][] = [
+  [
+    "an extra installed resource",
+    {
+      installed: (skill: string) =>
+        writeFileSync(join(skill, "README.md"), "Extra"),
+    },
+    /exactly SKILL\.md and agents\/openai\.yaml/,
+    ["agents/openai.yaml", "README.md", "SKILL.md"],
+  ],
+  [
+    "an extra installed symlink",
+    {
+      installed: (skill: string) =>
+        symlinkSync("SKILL.md", join(skill, "EXTRA.md")),
+    },
+    /exactly SKILL\.md and agents\/openai\.yaml/,
+    ["agents/openai.yaml", "SKILL.md"],
+  ],
+  [
+    "a file at the installed skill directory",
+    {
+      installed: (skill: string) => {
+        rmSync(skill, { recursive: true });
+        writeFileSync(skill, "Not a skill directory");
+      },
+    },
+    /exactly SKILL\.md and agents\/openai\.yaml/,
+    ["."],
+  ],
+  [
+    "installed bytes that differ from the release",
+    {
+      installed: (skill: string) =>
+        writeFileSync(
+          join(skill, "agents/openai.yaml"),
+          readFileSync(join(skill, "agents/openai.yaml"), "utf8") + "\n",
+        ),
+    },
+    /byte for byte/,
+  ],
+  [
+    "disabled implicit invocation in the release",
+    {
+      release: (skill: string) => disableImplicitInvocation(skill),
+      installed: (skill: string) => disableImplicitInvocation(skill),
+    },
+    /implicit invocation/,
+  ],
+  [
+    "implicit invocation allowed only under a nested policy key",
+    {
+      release: (skill: string) => nestImplicitInvocation(skill),
+      installed: (skill: string) => nestImplicitInvocation(skill),
+    },
+    /implicit invocation/,
+  ],
+  [
+    "a changed entry sentence in the release",
+    {
+      release: (skill: string) => addInstruction(skill),
+      installed: (skill: string) => addInstruction(skill),
+    },
+    /approved pointer to adopt/,
+  ],
+];
+for (const [name, change, failure, hashed] of rejections) {
+  test(`public adoption skill installation fails with a retry action for ${name}`, (t) => {
+    const { result, evidence, installedHashes } = adoptionFixture(t, change);
+    assert.equal(result.status, 1);
+    assert.equal(evidence.passed, false);
+    assert.match(evidence.failure, failure);
+    assert.match(
+      evidence.nextAction,
+      /node.*acceptance\/install-adoption-skill\.ts.*1\.1\.0.*evidence\.json\.retry-\d+\.json/,
+    );
+    if (hashed) assert.deepEqual(evidence.resources, installedHashes(hashed));
+  });
+}
+
+test("public adoption skill installation records what a failed installer left", (t) => {
+  const { result, evidence, installedHashes } = adoptionFixture(t, {
+    installerStatus: 42,
+  });
+  assert.equal(result.status, 1);
+  assert.equal(evidence.passed, false);
+  assert.equal(
+    evidence.commands.find(({ args }) => args[0] === "exec")!.status,
+    42,
+  );
+  assert.match(evidence.failure, /installer interrupted/);
+  assert.match(
+    evidence.nextAction,
+    /^Inspect the failure evidence.*acceptance\/install-adoption-skill\.ts.*1\.1\.0.*evidence\.json\.retry-\d+\.json/,
+  );
+  assert.deepEqual(evidence.entries, [
+    { path: ".", type: "directory" },
+    { path: "agents", type: "directory" },
+    { path: "agents/openai.yaml", type: "file" },
+    { path: "SKILL.md", type: "file" },
+  ]);
+  assert.deepEqual(
+    evidence.resources,
+    installedHashes(["agents/openai.yaml", "SKILL.md"]),
+  );
+});
+
+// A mode-000 entry beside the skill must not erase the readable entries and
+// hashes from the record, whether the installer succeeds or fails.
+for (const [name, unreadable, installed, entry] of [
+  [
+    "file",
+    "README.md",
+    (skill: string) => writeFileSync(join(skill, "README.md"), "Extra"),
+    { path: "README.md", type: "file" },
+  ],
+  [
+    "directory",
+    "extra",
+    (skill: string) => {
+      mkdirSync(join(skill, "extra"));
+      writeFileSync(join(skill, "extra/notes.md"), "Extra");
+    },
+    { path: "extra", type: "directory" },
+  ],
+] as const) {
+  for (const installerStatus of [0, 42]) {
+    test(`public adoption skill installation records the readable entries beside an unreadable ${name} when the installer exits ${installerStatus}`, (t) => {
+      if (process.getuid?.() === 0)
+        return t.skip("root reads mode-000 entries, so none is unreadable");
+      const { result, evidence, installedHashes } = adoptionFixture(t, {
+        installed,
+        installerStatus,
+        unreadable: [unreadable],
+      });
+      assert.equal(result.status, 1);
+      assert.equal(evidence.passed, false);
+      assert.match(
+        evidence.failure,
+        installerStatus
+          ? /installer interrupted/
+          : /exactly SKILL\.md and agents\/openai\.yaml/,
+      );
+      assert.match(
+        evidence.nextAction,
+        /acceptance\/install-adoption-skill\.ts.*1\.1\.0.*evidence\.json\.retry-\d+\.json/,
+      );
+      assert.deepEqual(
+        evidence.entries,
+        [
+          { path: ".", type: "directory" },
+          { path: "agents", type: "directory" },
+          { path: "agents/openai.yaml", type: "file" },
+          entry,
+          { path: "SKILL.md", type: "file" },
+        ].sort((a, b) => a.path.localeCompare(b.path)),
+      );
+      assert.deepEqual(
+        evidence.resources,
+        installedHashes(["agents/openai.yaml", "SKILL.md"]),
+      );
+      assert.deepEqual(
+        evidence.unreadable.map(({ path }) => path),
+        [unreadable],
+      );
+      assert.match(evidence.unreadable[0]!.error, /EACCES/);
+    });
+  }
+}
+
+function disableImplicitInvocation(skill: string) {
+  const path = join(skill, "agents/openai.yaml");
+  writeFileSync(
+    path,
+    readFileSync(path, "utf8").replace(
+      "allow_implicit_invocation: true",
+      "allow_implicit_invocation: false",
+    ),
+  );
+}
+
+function nestImplicitInvocation(skill: string) {
+  const path = join(skill, "agents/openai.yaml");
+  writeFileSync(
+    path,
+    readFileSync(path, "utf8").replace(
+      "  allow_implicit_invocation: true",
+      "  extra:\n    allow_implicit_invocation: true",
+    ),
+  );
+}
+
+function addInstruction(skill: string) {
+  const path = join(skill, "SKILL.md");
+  writeFileSync(path, readFileSync(path, "utf8") + "Then write a greeting.\n");
 }
 
 function releaseFixture(

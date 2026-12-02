@@ -321,10 +321,11 @@ artifacts, including failures. To retry only failed jobs in an existing run, use
 `gh run rerun <verification-run-id> --failed`; this uses that run's original
 workflow code. Dispatch a new verification run when helper code has changed.
 
-Inspect `public-installation.json`, `public-author-installation.json`, and
-`public-api-quota.json` in the failed job's uploaded artifacts. The author helper
-retains selected headers on failed HTTP responses; both installation helpers
-record assertion failures and print a retry command with a fresh evidence path.
+Inspect `public-installation.json`, `public-author-installation.json`,
+`public-adoption-installation.json`, and `public-api-quota.json` in the failed
+job's uploaded artifacts. The author and adoption skill helpers retain selected
+headers on failed HTTP responses; every installation helper records assertion
+failures and prints a retry command with a fresh evidence path.
 A propagation failure in `public-installation.json` names the version or asset
 URL that never appeared and the elapsed wait; its `propagation.attempts` show
 each observation. Confirm publication with the status helper before retrying.
@@ -453,7 +454,9 @@ After publication, the workflow also runs
 It acquires the skill through the public release-tag URL documented in
 [installation](../usage/guides/install.md#install-the-authoring-skill), independently of the
 npm package; then obtains the compatible public CLI/docs in an external directory.
-Retain those JSON artifacts alongside existing public CLI smoke evidence.
+Retain those JSON artifacts alongside existing public CLI smoke evidence. The
+same job installs the adoption skill as
+[adoption entry skill publication](#adoption-entry-skill-publication) describes.
 
 When the parent specification names them, fresh real-agent creation, revision,
 and resumption remain separate acceptance work. Record direct installation independently of dated skills.sh observations.
@@ -471,19 +474,38 @@ The existing Release workflow creates the tag at the reviewed commit,
 publishing the skills tree with it. No separate registry, publishing service,
 or release dispatch is needed for the skill.
 
-On macOS and Linux, verify direct installation from that public tag independently
-of npm: run the documented `skills@1.5.25 add` command with isolated child-process
-home and agent configuration directories, outside a product checkout and an
-adopting project. Disable telemetry for acceptance and leave real global skills
-untouched. Record the tag, resolved commit, command, tool versions, OS, outcome,
-complete installed inventory and resource hashes. Compare the contents against
-the tagged skill; only `SKILL.md` and `agents/openai.yaml` belong to this skill.
-Record `disable-model-invocation: false` and
-`policy.allow_implicit_invocation: true` from the installed metadata and verify
-the single-sentence pointer to `adopt`, with the user-named source or Repo Canon
-fallback and no restated adoption rules. The CLI owns all adopting-agent
-guidance. A local-directory installation is candidate evidence
-only, regardless of whether npm already carries the CLI.
+Every release, including a `verify_published` run, installs the skill directly
+from its own release tag, on macOS and Linux under both supported Node.js majors.
+Beside the author helper, the Release workflow's `public-installation` job runs
+`node acceptance/install-adoption-skill.ts <version> <evidence.json>` and uploads
+`public-adoption-installation.json` in each `public-installation-<os>-node-<node>`
+artifact, also when the step fails. That record is the release's direct-install
+evidence; no release reuses an earlier release's record. A failed installation
+fails its job without skipping the job's other installation steps.
+
+The helper runs the documented `skills@1.5.25 add` command with the release-tag
+URL, independently of npm, with isolated child-process home and agent
+configuration directories outside a product checkout and an adopting project.
+Telemetry is disabled and real global skills stay untouched. It passes only when
+the tag resolves to a published, non-draft, non-prerelease release and still
+resolves to the same commit after installation; the installed skill is a
+directory holding exactly its `agents` directory and the regular files `SKILL.md`
+and `agents/openai.yaml`, with no symbolic links, byte-identical to the tagged
+skill; the installed metadata has `disable-model-invocation: false` and
+`allow_implicit_invocation: true` as a direct child of `policy`; the body is the
+single-sentence pointer to `adopt`, with the user-named source or Repo Canon
+fallback; and the installation leaves its working directory empty. Its record
+holds the tag, resolved commit, command, installer, Node.js and npm versions, OS
+and architecture, outcome, installed entry types, installed inventory with
+hashes, each entry it could not read with the error, command output and HTTP
+diagnostics, and on failure the failure and a retry action. The CLI owns all
+adopting-agent guidance. A local-directory installation is candidate evidence
+only.
+
+Releases before the first release carrying this check, v8.0.0 included, have no
+two-OS direct-install record for this skill, and none will be backfilled. The
+first release carrying this check says so once in its release notes: earlier
+releases have no such record, and releases from then on carry one.
 
 Record a dated observation of the
 [skills.sh directory location](https://skills.sh/lutzseverino/repo-standards/adopt-repository-standards)
