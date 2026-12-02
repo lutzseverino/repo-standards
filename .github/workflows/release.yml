@@ -28,6 +28,8 @@ concurrency:
 jobs:
   validate:
     if: ${{ !inputs.verify_published }}
+    # Seam (deferred): Release validation-cell bound; consumers: 1; extract at 3.
+    timeout-minutes: 200
     strategy:
       fail-fast: false
       matrix:
@@ -62,6 +64,7 @@ jobs:
           name: release-bundle
           path: release/
           if-no-files-found: error
+          overwrite: true
       - if: runner.os == 'Linux' && matrix.node == 24
         name: Retain the supplied release notes for publication and recovery
         env:
