@@ -7,7 +7,13 @@ import { fixture, question, readmeSource, source } from "./adopt-fixture.ts";
 import { installCli, snapshot } from "./installed-cli.ts";
 
 import type { ErrorReport, Lock, Run, Status } from "./json-reports.ts";
-import { commit, git, inspectionArgs, startArgs } from "./remote-fixture.ts";
+import {
+  commit,
+  git,
+  inspectionArgs,
+  manifest,
+  startArgs,
+} from "./remote-fixture.ts";
 
 const cli = installCli();
 after(() => cli.close());
@@ -261,8 +267,77 @@ test("public inspect and start bind account identity and retained commands rejec
   assert.deepEqual(lock.selection.accounts, report.selection.accounts);
   lock.selection.accounts = { constructor: "Other" };
   writeFileSync(lockPath, JSON.stringify(lock));
+  const rejected = f.json<ErrorReport>(["status", "--json"]);
+  assert.equal(rejected.result.status, 1, rejected.result.stdout);
+  assert.equal(rejected.report.errors[0]?.code, "STATE_INTEGRITY");
   assert.match(
-    f.json<Status>(["status", "--json"]).report.stateError?.message ?? "",
+    rejected.report.errors[0].message,
     /accounts differ from the integrity lock/,
   );
+});
+
+test("headless keeps the complete selection after abandonment and explicit retry repeats a staged deletion", async (t) => {
+  const f = await fixture(
+    t,
+    cli,
+    {},
+    { project: { "README.md": "# Project\n" } },
+  );
+  const initial = f.adopt([source]);
+  assert.equal(initial.report.outcome, "complete", initial.result.stdout);
+  const lockPath = join(f.root, ".repo-standards/lock.json");
+  const lock = JSON.parse(readFileSync(lockPath, "utf8")) as Lock;
+  lock.format = "repo-standards/lock/v3";
+  writeFileSync(lockPath, JSON.stringify(lock));
+  commit(f.root);
+
+  const selected = f.adopt([
+    "--standards-version",
+    "v1.0.0",
+    "--account",
+    "factory=Alpha",
+    "--account",
+    "runner=Run1",
+  ]);
+  assert.equal(selected.report.outcome, "complete", selected.result.stdout);
+  assert.deepEqual(selected.report.selection.accounts, {
+    factory: "Alpha",
+    runner: "Run1",
+  });
+  assert.equal(
+    (JSON.parse(readFileSync(lockPath, "utf8")) as Lock).format,
+    "repo-standards/lock/v4",
+  );
+  commit(f.root);
+
+  f.remote.addVersion(
+    "v1.1.0",
+    manifest({ "project-readme": readmeSource("unused")["project-readme"] }),
+  );
+  f.releases("v1.1.0", "v1.0.0");
+  const version = ["--standards-version", "v1.1.0"];
+  const patch = ["--account", "factory=Beta", "--account", "runner="];
+  const staged = f.adopt([...version, ...patch]);
+  assert.equal(staged.report.outcome, "contextual", staged.result.stdout);
+  assert.deepEqual(staged.report.selection.accounts, { factory: "Beta" });
+  const abandon = f.json<Run>(["abandon", "--json"]);
+  assert.equal(abandon.result.status, 0, abandon.result.stdout);
+  const before = snapshot(f.root);
+
+  const headless = f.adopt(["--headless", ...version]);
+  assert.equal(headless.report.outcome, "blocked", headless.result.stdout);
+  assert.deepEqual(headless.report.selection.accounts, {
+    factory: "Alpha",
+    runner: "Run1",
+  });
+  assert.equal(headless.report.changedAccounts, undefined);
+  assert.deepEqual(snapshot(f.root), before);
+
+  const replayed = f.adopt([...version, ...patch]);
+  assert.equal(replayed.report.outcome, "contextual", replayed.result.stdout);
+  assert.deepEqual(replayed.report.selection.accounts, { factory: "Beta" });
+  assert.deepEqual(replayed.report.changedAccounts, ["factory", "runner"]);
+  const { active } = f.json<Status>(["status", "--json"]).report;
+  assert.equal(active?.startInput?.kind, "public");
+  assert.doesNotMatch(JSON.stringify(active.startInput), /accountPatch/);
 });

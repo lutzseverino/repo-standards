@@ -200,7 +200,7 @@ test("committed proposal rejects malformed lock JSON", (t) => {
 for (const format of [
   "repo-standards/lock/v0",
   "repo-standards/lock/v1",
-  "repo-standards/lock/v4",
+  "repo-standards/lock/v5",
   "repo-standards/lock/vnext",
   "unrelated/v1",
 ]) {

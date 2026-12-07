@@ -701,7 +701,7 @@ Review and commit these files through the adopting project's normal workflow:
 
 | Path                                                        | Recorded material                                                                                                                                                                                                                     |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.repo-standards/selection.yaml`                            | Exact CLI package/version, canonical source URL, stable tag, commit SHA, profile, platform, and check location (`checks`).                                                                                                            |
+| `.repo-standards/selection.yaml`                            | Exact CLI package/version, canonical source URL, stable tag, commit SHA, profile, platform, check location (`checks`), and optional platform `accounts`.                                                                              |
 | `.repo-standards/lock.json`                                 | Inspection identity, immutable source and CLI pins, SHA-256 hashes and executable state for exact and retained material, runtime manifests, and last-complete state.                                                                  |
 | `.repo-standards/state.json`                                | Last-complete run, HEAD at start, completion time, exact baselines, full skill file inventories, skill links, check and assessment evidence bound to the selection and project snapshot, and compact work evidence for this run only. |
 | `.repo-standards/inputs/`                                   | Normalized metadata, the resolved selection, a single-profile manifest, selected source files/trees, and root license material. Installed exact content nothing else retains, other profiles and unrelated material are omitted.      |
@@ -961,8 +961,7 @@ The JSON status record of a complete discovery-backed adoption includes
 run made relative to the run before it, read from the retained scope evidence,
 or every confirmed path for the first discovery-backed run.
 
-Every `status --json` report uses `repo-standards/status/v11` (raised from v8 for
-`reused`) and includes
+Every `status --json` report uses `repo-standards/status/v11` and includes
 `scopeProposal`: the last complete run's confirmed proposal, in the public
 `repo-standards/scope/v2` format, or null when that run had no confirmed proposal
 or no adoption has completed. It preserves the confirmed candidates, decisions,
@@ -1232,9 +1231,11 @@ installation, and each uncommitted path outside product state in the state the
 run's last observation recorded. The Git start blockers exempt exactly those
 paths. Any other uncommitted change still blocks with `DIRTY_PROJECT`, naming
 its path, and the agent stops and tells the maintainer. Selecting another CLI,
-source, version, profile, platform, or check location does not adopt in place. The last complete
-adoption an update replaces is read from the HEAD the run started from, since
-the checkout's product state is the run's own.
+source, version, profile, platform, check location, or accounts does not adopt
+in place. The last complete adoption an update replaces is read from the HEAD
+the run started from. Headless keeps the accounts of that complete adoption.
+When an abandoned run left different accounts, reconcile its changes or apply
+that selection again through ordinary adoption.
 
 The new run keeps the installed runtime, reruns every fix, which is
 repeat-safe, and asks for renewed assessments: the preserved contextual work

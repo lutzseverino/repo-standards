@@ -446,7 +446,7 @@ test("archive exclusion requires an exact object marker in a regular file and pr
     f.run<ErrorReport>(["status", "--json"]).report.errors[0]!.code,
     "RETIRED_FORMAT",
   );
-  writeFileSync(join(reports, "z.json"), '{"format":"repo-standards/run/v9"}');
+  writeFileSync(join(reports, "z.json"), '{"format":"repo-standards/run/v10"}');
   const future = snapshot(f.root);
   for (const args of [
     ["inspect", "--json"],

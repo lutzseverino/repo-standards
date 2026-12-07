@@ -184,6 +184,7 @@ export interface InspectOptions {
   platform?: string;
   checks?: string;
   accountPatch?: Accounts;
+  keepRecordedAccounts?: true;
   project: string;
   scope?: string;
 }
@@ -300,18 +301,25 @@ export async function inspectForStart(
     !changedAccountRoles(
       candidate.run.selection.accounts,
       accountsAtStart ??
-        applyAccounts(
-          candidate.run.selection.accounts,
-          patch,
-          candidate.run.selection.platform,
-        ),
+        (options.keepRecordedAccounts
+          ? candidate.previous?.selection.accounts
+          : applyAccounts(
+              candidate.run.selection.accounts,
+              patch,
+              candidate.run.selection.platform,
+              candidate.previous?.selection.accounts,
+            )),
     ).length
       ? candidate
       : undefined;
+  // Headless and retained selections can still report the last complete
+  // adoption when the abandoned candidate's accounts forbid reusing it.
+  const baseline =
+    preserved ?? (options.keepRecordedAccounts ? candidate : undefined);
   const previous =
     retained ??
-    (preserved
-      ? preserved.previous
+    (baseline
+      ? baseline.previous
       : retiredRecords.length
         ? undefined
         : readRecordedAdoption(root));
@@ -473,6 +481,7 @@ export async function inspectForStart(
       accountsAtStart ?? recordedAccounts,
       accountsAtStart ? {} : patch,
       platform,
+      preserved?.previous?.selection.accounts,
     );
     // Both filters apply before scope; later stages never see excluded declarations.
     const profile = {

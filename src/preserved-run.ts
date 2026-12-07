@@ -185,8 +185,11 @@ export function preservedStartBlockers(
     ];
   const stopped = lookup.preserved?.run ?? lookup.abandoned;
   if (!stopped) return blockers;
+  const accounts = Object.entries(stopped.selection.accounts ?? {})
+    .map(([role, login]) => `${role}=${login}`)
+    .join(", ");
   const why = lookup.preserved
-    ? `Adopting again in place over them keeps that run's selection: CLI ${stopped.selection.cli.version}, ${stopped.selection.standards.repository} ${stopped.selection.standards.version}, profile ${stopped.selection.profile}, platform ${stopped.selection.platform}, checks ${stopped.selection.checks}.`
+    ? `Adopting again in place over them keeps that run's selection: CLI ${stopped.selection.cli.version}, ${stopped.selection.standards.repository} ${stopped.selection.standards.version}, profile ${stopped.selection.profile}, platform ${stopped.selection.platform}, checks ${stopped.selection.checks}${accounts ? `, accounts ${accounts}` : ""}.`
     : `The checkout no longer holds them as the run recorded${lookup.mismatch ? `: ${lookup.mismatch}` : "."} Adopting again in place needs them as the run left them.`;
   return blockers.map((blocker) =>
     blocker.code === "DIRTY_PROJECT"

@@ -970,7 +970,7 @@ async function retainedInspection(
       profile: selection.profile,
       platform: selection.platform,
       checks: selection.checks,
-      ...(accountPatch ? { accountPatch } : {}),
+      ...(accountPatch ? { accountPatch } : { keepRecordedAccounts: true }),
     },
     cliVersion,
     recorded,

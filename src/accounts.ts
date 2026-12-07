@@ -91,12 +91,17 @@ export function applyAccounts(
   recorded: Accounts | undefined,
   patch: Accounts,
   platform: string,
+  previous?: Accounts,
 ): Accounts | undefined {
   const accounts = Object.assign(dictionary<string>(), recorded);
   for (const key of Object.keys(patch).sort()) {
     const login = patch[key];
     if (login === "") {
-      if (!Object.hasOwn(accounts, key))
+      // Retrying a preserved adoption can repeat a deletion it already staged.
+      if (
+        !Object.hasOwn(accounts, key) &&
+        accountAt(previous, key) === undefined
+      )
         throw new ProductError(
           "UNKNOWN_ACCOUNT_ROLE",
           `Cannot delete undeclared account role ${key}.`,

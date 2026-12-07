@@ -60,7 +60,7 @@ import {
 import type { Run } from "./adoption-run.js";
 import { ProductError } from "./errors.js";
 import { formats } from "./formats.js";
-import { inspectForStart } from "./inspection.js";
+import { inspectForStart, type InspectOptions } from "./inspection.js";
 import type { RetainedSource } from "./retained-source.js";
 import type { Blocker } from "./observation.js";
 import { observeGitStart, requireSupportedGit } from "./observation.js";
@@ -541,7 +541,6 @@ async function prepare(
 ): Promise<AdoptReport> {
   const { root, cliVersion, given, mode } = context;
   const recorded = recordedSelection(root);
-  context.recordedAccounts = recorded?.accounts;
   const source = options.source ?? file?.source ?? recorded?.source;
   if (source === undefined)
     throw new ProductError(
@@ -551,11 +550,24 @@ async function prepare(
   // Over the changes an abandoned or replaced run of this source and CLI left,
   // adopt adopts again in place, answering its selection by default.
   const lookup = findPreservedRun(root);
+  const recordedAccounts = lookup.preserved
+    ? lookup.preserved.previous?.selection.accounts
+    : recorded?.accounts;
+  if (mode === "headless" && lookup.preserved && !lookup.preserved.previous)
+    throw new ProductError(
+      "NO_SELECTION",
+      "adopt --headless requires a complete adoption. Finish the preserved adoption first.",
+    );
   const preserved: PreservedRun | undefined =
     lookup.preserved &&
     lookup.preserved.run.selection.cli.version === cliVersion &&
     sourceKey(lookup.preserved.run.selection.standards.repository) ===
-      sourceKey(source)
+      sourceKey(source) &&
+    (mode !== "headless" ||
+      !changedAccountRoles(
+        recordedAccounts,
+        lookup.preserved.run.selection.accounts,
+      ).length)
       ? lookup.preserved
       : undefined;
   if (preserved) context.preserved = preserved.run.id;
@@ -611,7 +623,8 @@ async function prepare(
   const savedAccounts =
     preserved && mode !== "headless"
       ? preserved.run.selection.accounts
-      : recorded?.accounts;
+      : recordedAccounts;
+  context.recordedAccounts = savedAccounts;
   const accountPlatform =
     options.platform ??
     answered("platform") ??
@@ -621,6 +634,7 @@ async function prepare(
     savedAccounts,
     context.accountPatch,
     accountPlatform,
+    preserved?.previous?.selection.accounts,
   );
   let releases: string[] | undefined;
   let lookupFailure: string | undefined;
@@ -677,7 +691,7 @@ async function prepare(
         ...(accounts === undefined ? {} : { accounts }),
       },
       questions,
-      changedAccountRoles(recorded?.accounts, accounts),
+      changedAccountRoles(recordedAccounts, accounts),
     ),
     outcome,
     ...rest,
@@ -942,15 +956,15 @@ async function prepare(
           })),
         }),
       );
-    const inspectOptions = {
+    const inspectOptions: InspectOptions = {
       source,
       standardsVersion: version,
       profile,
       platform,
       checks,
-      ...(Object.keys(context.accountPatch).length
-        ? { accountPatch: context.accountPatch }
-        : {}),
+      ...(mode === "headless"
+        ? { keepRecordedAccounts: true }
+        : { accountPatch: context.accountPatch }),
       project: root,
       ...(scope ? { scope } : {}),
     };
