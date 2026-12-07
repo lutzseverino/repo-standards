@@ -1,3 +1,4 @@
+import type { Accounts } from "./accounts.js";
 import { concreteScope, ObservedScopeError } from "./scope.js";
 import { observeWork } from "./work-observation.js";
 import { adoptedReleases } from "./adopter-action.js";
@@ -434,10 +435,16 @@ export async function startRetained(
   scope?: string,
   deferRemoteSetup: RemoteSetupDeferral = false,
   reused: ReusedAnswer[] = [],
+  accountPatch?: Accounts,
 ) {
   return withStartRun(project, (session) =>
     startRun(
-      { kind: "retained", project, ...(scope ? { scope } : {}) },
+      {
+        kind: "retained",
+        project,
+        ...(scope ? { scope } : {}),
+        ...(accountPatch ? { accountPatch } : {}),
+      },
       cliVersion,
       identity,
       confirmed,
@@ -465,15 +472,27 @@ async function startRun(
 ) {
   // The inspection the run installs from also drafts with the proposal, so
   // the run retains the draft each confirmed entry was decided from.
+  const accountsAtStart =
+    confirmed === null
+      ? (session.observation.selection.accounts ?? {})
+      : undefined;
   const inspectSelection = async (
     shared?: SourceObservations,
     drafts = false,
   ) => {
     try {
       return await (input.kind === "retained"
-        ? retainedInspection(input.project, cliVersion, input.scope, drafts)
+        ? retainedInspection(
+            input.project,
+            cliVersion,
+            input.scope,
+            drafts,
+            input.accountPatch,
+            accountsAtStart,
+          )
         : inspectForStart(input.options, cliVersion, undefined, shared, {
             drafts,
+            accountsAtStart,
           }));
     } catch (error) {
       // The inspected proposal fit the project it was inspected against.
@@ -495,13 +514,16 @@ async function startRun(
     proposalPath === undefined
       ? {}
       : { scope: realpathSync(resolve(proposalPath)) };
-  const startInput: StartInput =
-    input.kind === "retained"
-      ? { kind: "retained", project: root, ...scope }
-      : {
-          kind: "public",
-          options: { ...input.options, project: root, ...scope },
-        };
+  let startInput: StartInput;
+  if (input.kind === "retained") {
+    startInput = { kind: "retained", project: root, ...scope };
+  } else {
+    const { accountPatch: _accountPatch, ...options } = input.options;
+    startInput = {
+      kind: "public",
+      options: { ...options, project: root, ...scope },
+    };
+  }
   session.begin(
     initial.report,
     { root, head: initial.git.head },
@@ -909,12 +931,14 @@ export async function inspectRetainedDrafted(
   cliVersion: string,
   scope: string | undefined,
   drafts: boolean,
+  accountPatch?: Accounts,
 ) {
   const inspected = await retainedInspection(
     project,
     cliVersion,
     scope,
     drafts,
+    accountPatch,
   );
   return { report: inspected.report, drafts: inspected.drafts };
 }
@@ -924,6 +948,8 @@ async function retainedInspection(
   cliVersion: string,
   scope?: string,
   drafts = false,
+  accountPatch?: Accounts,
+  accountsAtStart?: Accounts,
 ) {
   const root = projectRoot(project);
   if (!existsSync(join(root, ".repo-standards/state.json")))
@@ -944,11 +970,12 @@ async function retainedInspection(
       profile: selection.profile,
       platform: selection.platform,
       checks: selection.checks,
+      ...(accountPatch ? { accountPatch } : { keepRecordedAccounts: true }),
     },
     cliVersion,
     recorded,
     undefined,
-    { drafts },
+    { drafts, accountsAtStart },
   );
   return {
     ...inspected,

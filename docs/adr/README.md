@@ -144,3 +144,5 @@ alternatives.
 - [Run rolling updates outside Actions](0037-run-rolling-updates-outside-actions.md):
   amends ADR 0026 with a supported packaged executable sharing the action's
   implementation; the source can declare the command the update notice reports.
+- [Record adoption accounts in the selection](0038-record-adoption-accounts.md):
+  adopting repositories patch opaque role-to-login declarations through adoption.

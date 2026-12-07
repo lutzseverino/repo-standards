@@ -1,3 +1,4 @@
+import type { Accounts } from "./accounts.js";
 import type { WorkObservation } from "./work-observation.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -35,6 +36,7 @@ import {
   rejectUnsupportedRecords,
   requireRecordedCli,
   type RecordedAdoption,
+  type RecordedSelection,
 } from "./recorded-state.js";
 import {
   committedEvidenceReport,
@@ -95,12 +97,17 @@ const pendingWork = {
 type Inspection = Awaited<ReturnType<typeof inspect>>;
 export type StartInput =
   | { kind: "public"; options: InspectOptions }
-  | { kind: "retained"; project: string; scope?: string };
+  | {
+      kind: "retained";
+      project: string;
+      scope?: string;
+      accountPatch?: Accounts;
+    };
 export interface Run {
   format: typeof formats.run;
   id: string;
   inspection: string;
-  selection: Inspection["selection"];
+  selection: RecordedSelection;
   // The canonical project root and HEAD at start, recorded for provenance; the
   // inspection identity binds neither.
   root: string;
@@ -143,7 +150,7 @@ export interface Run {
   }[];
   completion?: { state: Baseline; lock: Baseline };
   previousComplete?: {
-    selection: Inspection["selection"];
+    selection: RecordedSelection;
     lastComplete: {
       run: string;
       inspection: string;

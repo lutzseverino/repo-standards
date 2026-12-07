@@ -7,11 +7,11 @@ import { ProductError } from "./errors.js";
 // fresh adoption.
 export const formats = {
   state: "repo-standards/state/v8",
-  lock: "repo-standards/lock/v3",
+  lock: "repo-standards/lock/v4",
   scopeHistory: "repo-standards/scope-history/v7",
-  run: "repo-standards/run/v8",
-  status: "repo-standards/status/v10",
-  inspection: "repo-standards/inspection/v10",
+  run: "repo-standards/run/v9",
+  status: "repo-standards/status/v11",
+  inspection: "repo-standards/inspection/v11",
   scope: "repo-standards/scope/v2",
   discovery: "repo-standards/discovery/v1",
   workRequest: "repo-standards/work-request/v5",
@@ -20,10 +20,10 @@ export const formats = {
   result: "repo-standards/result/v2",
   outdated: "repo-standards/outdated/v3",
   outdatedCache: "repo-standards/outdated-cache/v2",
-  check: "repo-standards/check/v3",
+  check: "repo-standards/check/v4",
   rules: "repo-standards/rules/v1",
-  answers: "repo-standards/answers/v2",
-  adopt: "repo-standards/adopt/v3",
+  answers: "repo-standards/answers/v3",
+  adopt: "repo-standards/adopt/v4",
 } as const;
 
 type RecordFormat =
@@ -36,11 +36,12 @@ type RecordFormat =
 // as the established adoption an update replaces, so that the update carries
 // its recorded answers forward. A reader treats the keys they lack as absent;
 // nothing writes them.
-export const previousFormats: Partial<Record<RecordFormat, string>> = {
-  [formats.state]: "repo-standards/state/v7",
-  [formats.scopeHistory]: "repo-standards/scope-history/v6",
-  [formats.lock]: "repo-standards/lock/v2",
-};
+export const previousFormats: Partial<Record<RecordFormat, readonly string[]>> =
+  {
+    [formats.state]: ["repo-standards/state/v7"],
+    [formats.scopeHistory]: ["repo-standards/scope-history/v6"],
+    [formats.lock]: ["repo-standards/lock/v3", "repo-standards/lock/v2"],
+  };
 
 // Public CLI 9's archived run reports stay as opaque local history. This is
 // not a readable run format and never applies to an active journal.
@@ -61,7 +62,10 @@ export function readableFormat(value: unknown, expected: RecordFormat) {
       ? (value as { format?: unknown }).format
       : undefined;
   const previous = previousFormats[expected];
-  return found === expected || (previous !== undefined && found === previous);
+  return (
+    found === expected ||
+    (typeof found === "string" && previous?.includes(found) === true)
+  );
 }
 
 // The path a diagnostic names: project-relative when the record is inside the
@@ -86,8 +90,8 @@ export function formatAge(
   const prefix = expected.slice(0, expected.lastIndexOf("/") + 1);
   if (
     found === expected ||
-    found === previousFormats[expected] ||
     typeof found !== "string" ||
+    previousFormats[expected]?.includes(found) ||
     !found.startsWith(prefix)
   )
     return undefined;

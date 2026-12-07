@@ -1,3 +1,8 @@
+import {
+  applyAccounts,
+  changedAccountRoles,
+  type Accounts,
+} from "./accounts.js";
 import { satisfies } from "semver";
 import { spawnSync } from "node:child_process";
 import { readdirSync, realpathSync } from "node:fs";
@@ -178,6 +183,8 @@ export interface InspectOptions {
   // only one.
   platform?: string;
   checks?: string;
+  accountPatch?: Accounts;
+  keepRecordedAccounts?: true;
   project: string;
   scope?: string;
 }
@@ -235,7 +242,10 @@ export async function inspectForStart(
   cliVersion: string,
   retained?: RecordedAdoption,
   observations?: SourceObservations,
-  { drafts = false }: { drafts?: boolean } = {},
+  {
+    drafts = false,
+    accountsAtStart,
+  }: { drafts?: boolean; accountsAtStart?: Accounts | undefined } = {},
 ) {
   if (!satisfies(process.versions.node, ">=24 <25 || >=26 <27"))
     throw new ProductError(
@@ -276,22 +286,40 @@ export async function inspectForStart(
     ? []
     : rejectUnsupportedRecords(root, lockPath(root), { retiredState: true });
   const lookup = findPreservedRun(root);
+  const candidate = lookup.preserved;
+  const patch = options.accountPatch ?? {};
   const preserved =
-    lookup.preserved &&
-    preservesSelection(lookup.preserved, {
+    candidate &&
+    preservesSelection(candidate, {
       cli: cliVersion,
       source: options.source,
       version: options.standardsVersion,
       profile: options.profile,
       ...(options.platform === undefined ? {} : { platform: options.platform }),
       ...(options.checks === undefined ? {} : { checks: options.checks }),
-    })
-      ? lookup.preserved
+    }) &&
+    !changedAccountRoles(
+      candidate.run.selection.accounts,
+      accountsAtStart ??
+        (options.keepRecordedAccounts
+          ? candidate.previous?.selection.accounts
+          : applyAccounts(
+              candidate.run.selection.accounts,
+              patch,
+              candidate.run.selection.platform,
+              candidate.previous?.selection.accounts,
+            )),
+    ).length
+      ? candidate
       : undefined;
+  // Headless and retained selections can still report the last complete
+  // adoption when the abandoned candidate's accounts forbid reusing it.
+  const baseline =
+    preserved ?? (options.keepRecordedAccounts ? candidate : undefined);
   const previous =
     retained ??
-    (preserved
-      ? preserved.previous
+    (baseline
+      ? baseline.previous
       : retiredRecords.length
         ? undefined
         : readRecordedAdoption(root));
@@ -446,6 +474,15 @@ export async function inspectForStart(
         "CHECK_LOCATION_REQUIRED",
         `Profile ${options.profile} offers several check-locations: ${offeredChecks.join(", ")}. Select one with --checks.`,
       );
+    const recordedAccounts = preserved
+      ? preserved.run.selection.accounts
+      : previous?.selection.accounts;
+    const accounts = applyAccounts(
+      accountsAtStart ?? recordedAccounts,
+      accountsAtStart ? {} : patch,
+      platform,
+      preserved?.previous?.selection.accounts,
+    );
     // Both filters apply before scope; later stages never see excluded declarations.
     const profile = {
       description: sourceProfile.description,
@@ -464,7 +501,7 @@ export async function inspectForStart(
     // observation, and the durable product state it excludes from that
     // observation. Git HEAD, the index, and the project root are not bound.
     const requestIdentity = scopeObservation
-      ? `sha256:${hash(JSON.stringify({ selection: { cliVersion, standards: source.identity, profile: options.profile, platform, checks }, productState: hashInventory(productState), observation: scopeObservation }))}`
+      ? `sha256:${hash(JSON.stringify({ selection: { cliVersion, standards: source.identity, profile: options.profile, platform, checks, accounts }, productState: hashInventory(productState), observation: scopeObservation }))}`
       : undefined;
     const scope = validateScope({
       root,
@@ -480,6 +517,7 @@ export async function inspectForStart(
       profile: options.profile,
       platform,
       checks,
+      ...(accounts === undefined ? {} : { accounts }),
     };
     // Without a proposal, each declared discovery script drafts its
     // declaration's entry for the agent or person to review and complete.

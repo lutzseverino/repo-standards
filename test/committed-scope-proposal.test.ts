@@ -200,7 +200,7 @@ test("committed proposal rejects malformed lock JSON", (t) => {
 for (const format of [
   "repo-standards/lock/v0",
   "repo-standards/lock/v1",
-  "repo-standards/lock/v4",
+  "repo-standards/lock/v5",
   "repo-standards/lock/vnext",
   "unrelated/v1",
 ]) {
@@ -293,7 +293,7 @@ async function stoppedUpdate(t: TestContext, previous: boolean) {
 }
 
 for (const previous of [true, false]) {
-  test(`${previous ? "CLI 11 lock/v2" : "current lock/v3"} update remains readable and completes after a contextual stop`, async (t) => {
+  test(`${previous ? "CLI 11 lock/v2" : "current lock/v4"} update remains readable and completes after a contextual stop`, async (t) => {
     const {
       f,
       started,
@@ -335,7 +335,7 @@ for (const previous of [true, false]) {
     assert.equal(final.report.selection!.checks, selection.checks);
     assert.equal(
       (JSON.parse(readFileSync(join(f.root, lockPath), "utf8")) as Lock).format,
-      "repo-standards/lock/v3",
+      "repo-standards/lock/v4",
     );
     // The update replaced the retained inputs whole, removing the copies.
     for (const path of copies)

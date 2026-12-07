@@ -11,8 +11,8 @@ const platform = "github";
 // Keep the candidate protocol pinned to this checkout without importing the
 // product runtime into a dependency-free release script. The types catch drift.
 const candidateFormats = {
-  adopt: "repo-standards/adopt/v3",
-  status: "repo-standards/status/v10",
+  adopt: "repo-standards/adopt/v4",
+  status: "repo-standards/status/v11",
 } satisfies Pick<
   typeof import("../src/formats.ts").formats,
   "adopt" | "status"
@@ -281,6 +281,7 @@ function baselineAnswers(report: AdoptReport): AnswersFile {
   return {
     ...report.answers,
     questions: report.answers.questions.map((question) => {
+      if (question.id === "accounts") return question;
       let answer = question.answer;
       if (question.id === "profile") answer = profile;
       else if (question.id === "inspection")

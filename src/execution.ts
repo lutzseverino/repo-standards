@@ -198,6 +198,9 @@ export async function execute(
     profile: selection.profile,
     platform: selection.platform,
     checks: selection.checks,
+    ...(selection.accounts === undefined
+      ? {}
+      : { accounts: selection.accounts }),
     declarations: resolved.declarations,
     allowedTargets: declarationTargets(
       resolved.declarations.find((item) => item.id === declaration)!,

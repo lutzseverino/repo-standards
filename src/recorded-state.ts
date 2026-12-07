@@ -1,3 +1,9 @@
+import { parse } from "yaml";
+import {
+  changedAccountRoles,
+  validAccounts,
+  type Accounts,
+} from "./accounts.js";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { validImpact, type Impact } from "./adopter-action.js";
 import { dirname, join } from "node:path";
@@ -42,7 +48,7 @@ import {
   validExecutionEvidence,
   type ExecutionEvidence,
 } from "./work-evidence.js";
-import { dictionary } from "./records.js";
+import { dictionary, record } from "./records.js";
 import { isCheckLocation, type CheckLocation } from "./check-locations.js";
 import { defaultPlatform } from "./platforms.js";
 
@@ -62,15 +68,17 @@ export interface RecordedSelection {
   // The hosting platform the project selected.
   platform: string;
   checks: CheckLocation;
+  accounts?: Accounts;
 }
 
 type Baseline = Pick<Content, "sha256" | "executable">;
 interface RecordedLock {
   format: string;
   // A lock may omit platform, which then means github.
-  selection: Omit<RecordedSelection, "platform" | "checks"> & {
+  selection: Omit<RecordedSelection, "platform" | "checks" | "accounts"> & {
     platform?: unknown;
     checks?: unknown;
+    accounts?: unknown;
   };
   inspection: string;
   files: Record<string, Baseline>;
@@ -225,6 +233,12 @@ function decode(lock: Observation, observed: Observation) {
     (pinned.selection.platform !== undefined &&
       typeof pinned.selection.platform !== "string") ||
     !isCheckLocation(pinned.selection.checks) ||
+    (pinned.selection.accounts !== undefined &&
+      (pinned.format !== formats.lock ||
+        !validAccounts(
+          pinned.selection.accounts,
+          pinned.selection.platform ?? defaultPlatform,
+        ))) ||
     !pinned.files
   ) {
     invalid();
@@ -557,6 +571,30 @@ function readFrom(
   const decoded = decode(lock, state);
   const { pinned } = decoded;
   const verified = verifiedProductFiles(product, pinned.files);
+  const { accounts, ...selection } = pinned.selection;
+  if (pinned.format === formats.lock) {
+    const selectionFile = verified[".repo-standards/selection.yaml"];
+    if (!selectionFile) invalid();
+    let declared: unknown;
+    try {
+      declared = record(parse(text(selectionFile))).accounts;
+    } catch {
+      invalid();
+    }
+    if (
+      declared !== undefined &&
+      !validAccounts(
+        declared,
+        (selection.platform as string | undefined) ?? defaultPlatform,
+      )
+    )
+      invalid();
+    if (changedAccountRoles(accounts as Accounts | undefined, declared).length)
+      throw new ProductError(
+        "STATE_INTEGRITY",
+        "Selection accounts differ from the integrity lock. Restore the recorded adoption.",
+      );
+  }
   const resolved = recordedResolution(verified[resolvedFile]);
   const scope = verified[scopeFile];
   const verifyInputs = () => {
@@ -572,7 +610,8 @@ function readFrom(
   };
   return {
     selection: {
-      ...pinned.selection,
+      ...selection,
+      ...(accounts === undefined ? {} : { accounts: accounts as Accounts }),
       platform:
         (pinned.selection.platform as string | undefined) ?? defaultPlatform,
       checks: pinned.selection.checks as CheckLocation,

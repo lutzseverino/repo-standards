@@ -163,10 +163,10 @@ test("a retired state, scope evidence, or run record format is rejected with the
   assert.equal(scope.format, "repo-standards/scope-history/v7");
   assert.equal(
     f.run<Status>(["status", "--json"]).report.format,
-    "repo-standards/status/v10",
+    "repo-standards/status/v11",
   );
   const retainedInspection = f.run<Inspection>(["inspect", "--json"]).report;
-  assert.equal(retainedInspection.format, "repo-standards/inspection/v10");
+  assert.equal(retainedInspection.format, "repo-standards/inspection/v11");
   assert.equal(
     retainedInspection.historicalScope!.format,
     "repo-standards/scope-history/v7",
@@ -190,7 +190,7 @@ test("a retired state, scope evidence, or run record format is rejected with the
   const retired = [
     ...["v0", "v1"].map((version) => ({
       format: `repo-standards/lock/${version}`,
-      current: "repo-standards/lock/v3",
+      current: "repo-standards/lock/v4",
       path: ".repo-standards/lock.json",
       plant: (format: string) =>
         writeFileSync(
@@ -218,7 +218,7 @@ test("a retired state, scope evidence, or run record format is rejected with the
     })),
     ...["v1", "v6"].map((version) => ({
       format: `repo-standards/run/${version}`,
-      current: "repo-standards/run/v8",
+      current: "repo-standards/run/v9",
       path: relative(root, runRecord),
       plant: (format: string) =>
         writeFileSync(
@@ -286,7 +286,7 @@ test("a retired state, scope evidence, or run record format is rejected with the
   }
   assert.equal(
     f.run<Status>(["status", "--json"]).report.format,
-    "repo-standards/status/v10",
+    "repo-standards/status/v11",
   );
 
   // An archived report of an abandoned run is a run record too.
@@ -316,7 +316,7 @@ test("a retired state, scope evidence, or run record format is rejected with the
     assert.deepEqual(rejected.report.errors[0]!.details, {
       path: relative(root, archived),
       format: "repo-standards/run/v1",
-      expected: "repo-standards/run/v8",
+      expected: "repo-standards/run/v9",
     });
     assert.deepEqual(
       snapshot(root),
@@ -446,7 +446,7 @@ test("archive exclusion requires an exact object marker in a regular file and pr
     f.run<ErrorReport>(["status", "--json"]).report.errors[0]!.code,
     "RETIRED_FORMAT",
   );
-  writeFileSync(join(reports, "z.json"), '{"format":"repo-standards/run/v9"}');
+  writeFileSync(join(reports, "z.json"), '{"format":"repo-standards/run/v10"}');
   const future = snapshot(f.root);
   for (const args of [
     ["inspect", "--json"],
@@ -512,18 +512,18 @@ test("newer record formats require the pinned CLI without fresh-adoption advice 
     },
     {
       path: runRecord,
-      format: "repo-standards/run/v9",
-      expected: "repo-standards/run/v8",
+      format: "repo-standards/run/v10",
+      expected: "repo-standards/run/v9",
     },
     {
       path: archived,
-      format: "repo-standards/run/v9",
-      expected: "repo-standards/run/v8",
+      format: "repo-standards/run/v10",
+      expected: "repo-standards/run/v9",
     },
     {
       path: join(root, ".repo-standards/lock.json"),
-      format: "repo-standards/lock/v4",
-      expected: "repo-standards/lock/v3",
+      format: "repo-standards/lock/v5",
+      expected: "repo-standards/lock/v4",
     },
   ];
   for (const { path, format, expected } of records) {
@@ -1185,7 +1185,7 @@ test("a retired active run record blocks the fresh-adoption preview and its star
     assert.deepEqual(diagnostic!.details, {
       path: relative(root, runRecord),
       format: "repo-standards/run/v5",
-      expected: "repo-standards/run/v8",
+      expected: "repo-standards/run/v9",
       cli: "3.2.0",
     });
     assert.deepEqual(
@@ -1313,7 +1313,7 @@ test("a committed record that is neither current nor retired beside retired stat
         readFileSync(join(root, ".repo-standards/lock.json"), "utf8"),
       ) as Lock
     ).format,
-    "repo-standards/lock/v3",
+    "repo-standards/lock/v4",
   );
   const inspection = f.run<Inspection>(inspectionArgs).report;
   assert.equal(inspection.start.eligible, true);

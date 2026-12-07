@@ -41,6 +41,10 @@ retained.
 
 ## JSON input on stdin
 
+Requests include `accounts` when the selected repository declares roles. Each
+value is a platform login. Scripts define any roles they use and continue
+accepting requests that omit the map.
+
 The CLI supplies one UTF-8 JSON object and closes stdin:
 
 ```json
@@ -226,6 +230,10 @@ blocked result, failed check or contextual handoff asserts complete adoption.
 
 ## Discovery scripts
 
+Requests include `accounts` when the selected repository declares roles. Each
+value is a platform login. Scripts define any roles they use and continue
+accepting requests that omit the map.
+
 A discovery declaration's optional
 [discovery script](author-format.md#discovery-scripts) drafts its scope
 proposal. `inspect` runs it only when discovery is required, which means
@@ -332,7 +340,7 @@ observations, not continuous monitoring or atomic filesystem snapshots. The
 apply; incomplete reads, unsafe boundaries, instability, or exhausted limits
 block progression and preserve incomplete work.
 
-`repo-standards/run/v8` records `observations` separately from `operations` and
+`repo-standards/run/v9` records `observations` separately from `operations` and
 `assessments`. Each interval has a phase (`fixes`, `checks`, or `agent`), its
 applicable declaration `scope`, and the `before` observation identity. Closed
 intervals add the `after` identity, `changes`, `boundaryChanges`, and
@@ -380,7 +388,7 @@ separately from contextual work. `restoredBoundaries` covers only recreated
 parents of restored exact files or removal of extra directories inside a
 verified skill inventory; it never exempts changes to existing directory modes.
 This grants no new contextual scope.
-Durable `repo-standards/state/v8` and `repo-standards/status/v10` retain work
+Durable `repo-standards/state/v8` and `repo-standards/status/v11` retain work
 evidence: the run's intervals, operation history, retry history, final checks and
 assessments, and the run's net change set, `changeSet`. Completion commits the
 run record's intervals unchanged. A recorded interval is identities plus delta,
@@ -396,7 +404,7 @@ State v8 holds the last complete run's evidence only, with its `lastComplete`
 record; a completion replaces the previous run's evidence rather than carrying
 it, and Git history keeps earlier runs. Detailed logs remain local; the
 recorded outcomes and interval evidence survive a fresh checkout. The integrity
-lock is `repo-standards/lock/v3` and binds the new state bytes.
+lock is `repo-standards/lock/v4` and binds the new state bytes.
 
 State v8 is the only state format written. An update also reads state v7,
 lock v2 and scope-history v6 as the adoption it replaces, so that it
@@ -413,7 +421,7 @@ a different CLI with `CLI_PIN_MISMATCH` before checking record formats.
 Retained inspection also checks exact-skill and durable product directories
 against the paths implied by the recorded file inventory, so later
 empty-directory edits block updates before mutation.
-Retained inspection is `repo-standards/inspection/v10` with
+Retained inspection is `repo-standards/inspection/v11` with
 `repo-standards/scope-history/v7` after discovery completion, the only
 scope-history format written: it holds the last complete run, its discovery
 stored as its project observation without the derived evidence array, its named

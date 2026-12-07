@@ -129,7 +129,7 @@ test("an unchanged update reuses the recorded scope, remote setup deferral and a
     reused: unknown[];
     readyToCommit: boolean;
   };
-  assert.equal(status.format, "repo-standards/status/v10");
+  assert.equal(status.format, "repo-standards/status/v11");
   assert.deepEqual(status.reused, updated.report.reused);
   assert.equal(status.readyToCommit, true);
   // Every assessment was reused, so only the deferred remote setup is left.

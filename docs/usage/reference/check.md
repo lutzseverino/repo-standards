@@ -46,11 +46,11 @@ work is what it checks.
 
 ## Report
 
-With `--json`, `check` prints one `repo-standards/check/v3` object:
+With `--json`, `check` prints one `repo-standards/check/v4` object:
 
 ```json
 {
-  "format": "repo-standards/check/v3",
+  "format": "repo-standards/check/v4",
   "outcome": "failed",
   "selection": {
     "cli": { "package": "@lutzseverino/repo-standards", "version": "10.0.0" },

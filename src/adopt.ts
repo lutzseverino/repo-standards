@@ -1,4 +1,13 @@
 import {
+  accountAnswer,
+  accountAt,
+  applyAccounts,
+  changedAccountRoles,
+  mergeAccountPatches,
+  validAccounts,
+  type Accounts,
+} from "./accounts.js";
+import {
   atCheckLocation,
   defaultCheckLocation,
   type CheckLocation,
@@ -51,7 +60,7 @@ import {
 import type { Run } from "./adoption-run.js";
 import { ProductError } from "./errors.js";
 import { formats } from "./formats.js";
-import { inspectForStart } from "./inspection.js";
+import { inspectForStart, type InspectOptions } from "./inspection.js";
 import type { RetainedSource } from "./retained-source.js";
 import type { Blocker } from "./observation.js";
 import { observeGitStart, requireSupportedGit } from "./observation.js";
@@ -118,6 +127,7 @@ export interface AdoptOptions {
   profile?: string;
   platform?: string;
   checks?: string;
+  accountPatch?: Accounts;
   answers?: string;
   project: string;
   // A headless update of the established adoption, which asks nobody.
@@ -157,7 +167,9 @@ export interface AdoptReport {
     profile: string | null;
     platform: string | null;
     checks: CheckLocation | null;
+    accounts?: Accounts;
   };
+  changedAccounts?: string[];
   // The questions still unanswered, by ID.
   missing: string[];
   // Each recorded answer of the last complete adoption this report reuses,
@@ -207,7 +219,7 @@ export type Answers = Map<string, unknown>;
 type Mode = "template" | "answers" | "terminal" | "headless";
 
 const questionId =
-  /^(?:version|profile|platform|checks|remote-setup|confirmation|inspection|(?:scope|assessment):[^/\s]+|fix:[^/\s]+\/[^/\s]+)$/;
+  /^(?:version|profile|platform|checks|accounts|remote-setup|confirmation|inspection|(?:scope|assessment):[^/\s]+|fix:[^/\s]+\/[^/\s]+)$/;
 const questionKeys = ["id", "question", "context", "choices", "details"];
 
 function malformed(message: string): never {
@@ -243,8 +255,11 @@ function readAnswers(path: string, root: string): AnswersFile {
   } catch {
     malformed("The answers file must be valid JSON.");
   }
-  if (record(value).format !== formats.answers)
-    malformed(`The answers file format must be ${formats.answers}.`);
+  const legacy = record(value).format === "repo-standards/answers/v2";
+  if (!legacy && record(value).format !== formats.answers)
+    malformed(
+      `The answers file format must be ${formats.answers} or repo-standards/answers/v2.`,
+    );
   const diagnostics: Diagnostic[] = [];
   // JSON is YAML: the strict YAML reader reports the duplicate keys that
   // JSON.parse silently resolves.
@@ -267,6 +282,7 @@ function readAnswers(path: string, root: string): AnswersFile {
     if (
       typeof id !== "string" ||
       !questionId.test(id) ||
+      (legacy && id === "accounts") ||
       !("answer" in question) ||
       Object.keys(question).some(
         (key) => key !== "answer" && !questionKeys.includes(key),
@@ -277,6 +293,10 @@ function readAnswers(path: string, root: string): AnswersFile {
       );
     if (seen.has(id)) malformed(`The answers file repeats question ${id}.`);
     seen.add(id);
+    if (id === "accounts") {
+      accountAnswer(answer);
+      continue;
+    }
     const kind = id.split(":")[0]!;
     const valid =
       answer === null ||
@@ -290,7 +310,7 @@ function readAnswers(path: string, root: string): AnswersFile {
         `Question ${id} has an answer of the wrong kind; see its context.`,
       );
   }
-  return file as unknown as AnswersFile;
+  return { ...file, format: formats.answers } as unknown as AnswersFile;
 }
 
 // A source URL compared as acquisition reads it: case-insensitively, without
@@ -312,6 +332,8 @@ function recordedSelection(root: string) {
       parse(Buffer.from(selection.content, selection.encoding).toString()),
     );
     const standards = record(value.standards);
+    const platform =
+      typeof value.platform === "string" ? value.platform : defaultPlatform;
     return typeof standards.repository === "string" &&
       typeof standards.version === "string" &&
       typeof value.profile === "string"
@@ -320,10 +342,10 @@ function recordedSelection(root: string) {
           version: standards.version,
           profile: value.profile,
           // A selection an earlier CLI recorded used github.
-          platform:
-            typeof value.platform === "string"
-              ? value.platform
-              : defaultPlatform,
+          platform,
+          accounts: validAccounts(value.accounts, platform)
+            ? value.accounts
+            : undefined,
           checks:
             typeof value.checks === "string"
               ? value.checks
@@ -460,6 +482,10 @@ export async function adopt(
     root,
     cliVersion,
     given,
+    accountPatch: mergeAccountPatches(
+      options.accountPatch,
+      accountAnswer(given.get("accounts")),
+    ),
     mode: options.headless
       ? "headless"
       : asked
@@ -496,6 +522,8 @@ interface Context {
   root: string;
   cliVersion: string;
   given: Answers;
+  accountPatch: Accounts;
+  recordedAccounts?: Accounts | undefined;
   mode: Mode;
   answersPath: string | undefined;
   // The run whose preserved changes a start adopts over in place.
@@ -522,11 +550,24 @@ async function prepare(
   // Over the changes an abandoned or replaced run of this source and CLI left,
   // adopt adopts again in place, answering its selection by default.
   const lookup = findPreservedRun(root);
+  const recordedAccounts = lookup.preserved
+    ? lookup.preserved.previous?.selection.accounts
+    : recorded?.accounts;
+  if (mode === "headless" && lookup.preserved && !lookup.preserved.previous)
+    throw new ProductError(
+      "NO_SELECTION",
+      "adopt --headless requires a complete adoption. Finish the preserved adoption first.",
+    );
   const preserved: PreservedRun | undefined =
     lookup.preserved &&
     lookup.preserved.run.selection.cli.version === cliVersion &&
     sourceKey(lookup.preserved.run.selection.standards.repository) ===
-      sourceKey(source)
+      sourceKey(source) &&
+    (mode !== "headless" ||
+      !changedAccountRoles(
+        recordedAccounts,
+        lookup.preserved.run.selection.accounts,
+      ).length)
       ? lookup.preserved
       : undefined;
   if (preserved) context.preserved = preserved.run.id;
@@ -579,6 +620,22 @@ async function prepare(
   let profile: string | undefined;
   let platform: string | undefined;
   let checks: CheckLocation | undefined;
+  const savedAccounts =
+    preserved && mode !== "headless"
+      ? preserved.run.selection.accounts
+      : recordedAccounts;
+  context.recordedAccounts = savedAccounts;
+  const accountPlatform =
+    options.platform ??
+    answered("platform") ??
+    recorded?.platform ??
+    defaultPlatform;
+  let accounts = applyAccounts(
+    savedAccounts,
+    context.accountPatch,
+    accountPlatform,
+    preserved?.previous?.selection.accounts,
+  );
   let releases: string[] | undefined;
   let lookupFailure: string | undefined;
   if (version === undefined) {
@@ -631,8 +688,10 @@ async function prepare(
         profile: profile ?? null,
         platform: platform ?? null,
         checks: checks ?? null,
+        ...(accounts === undefined ? {} : { accounts }),
       },
       questions,
+      changedAccountRoles(recordedAccounts, accounts),
     ),
     outcome,
     ...rest,
@@ -825,7 +884,9 @@ async function prepare(
     (version !== preserved.run.selection.standards.version ||
       profile !== preserved.run.selection.profile ||
       platform !== preserved.run.selection.platform ||
-      checks !== preserved.run.selection.checks)
+      checks !== preserved.run.selection.checks ||
+      changedAccountRoles(preserved.run.selection.accounts, accounts).length >
+        0)
   )
     delete context.preserved;
 
@@ -895,12 +956,15 @@ async function prepare(
           })),
         }),
       );
-    const inspectOptions = {
+    const inspectOptions: InspectOptions = {
       source,
       standardsVersion: version,
       profile,
       platform,
       checks,
+      ...(mode === "headless"
+        ? { keepRecordedAccounts: true }
+        : { accountPatch: context.accountPatch }),
       project: root,
       ...(scope ? { scope } : {}),
     };
@@ -908,7 +972,13 @@ async function prepare(
     // discovery scripts then write even with a proposal.
     const drafting = recordedScope.size > 0;
     const { report: inspection, drafts } = retained
-      ? await inspectRetainedDrafted(root, cliVersion, scope, drafting)
+      ? await inspectRetainedDrafted(
+          root,
+          cliVersion,
+          scope,
+          drafting,
+          inspectOptions.accountPatch,
+        )
       : await inspectForStart(
           inspectOptions,
           cliVersion,
@@ -916,6 +986,7 @@ async function prepare(
           observations,
           { drafts: drafting },
         );
+    accounts = inspection.selection.accounts;
     const questions = [...selectionQuestions];
     const missing: string[] = [];
     const reused: ReusedAnswer[] = [];
@@ -1173,6 +1244,7 @@ async function prepare(
           scope,
           mode === "headless" ? "headless" : notReady.length > 0,
           reused,
+          inspectOptions.accountPatch,
         )
       : await start(
           inspectOptions,
@@ -1333,7 +1405,16 @@ async function continueRun(
   run: Run,
 ) {
   const { root, cliVersion, given } = context;
-  const { standards, profile, platform, checks } = run.selection;
+  const { standards, profile, platform, checks, accounts } = run.selection;
+  const previous = run.previousComplete?.selection.accounts;
+  const patched = applyAccounts(
+    { ...previous, ...accounts },
+    context.accountPatch,
+    platform,
+  );
+  const changesAccounts = Object.keys(context.accountPatch).some(
+    (key) => accountAt(patched, key) !== accountAt(accounts, key),
+  );
   const source = options.source ?? file?.source;
   const version = options.standardsVersion ?? given.get("version");
   const chosen = options.profile ?? given.get("profile");
@@ -1345,7 +1426,8 @@ async function continueRun(
     (typeof version === "string" && version !== standards.version) ||
     (typeof chosen === "string" && chosen !== profile) ||
     (typeof chosenPlatform === "string" && chosenPlatform !== platform) ||
-    (typeof chosenChecks === "string" && chosenChecks !== checks)
+    (typeof chosenChecks === "string" && chosenChecks !== checks) ||
+    changesAccounts
   ) {
     const continuation = continuationCommand(root, cliVersion);
     throw new ProductError(
@@ -1359,7 +1441,9 @@ async function continueRun(
   if (scopeStop(run) && changesScope(given, confirmedProposal(root, run))) {
     abandon(root, cliVersion, true);
     requireSupportedGit();
-    return prepare(context, options, file);
+    // The replacement starts with the preserved selection. Its account
+    // operations have already been applied and checked against the active run.
+    return prepare({ ...context, accountPatch: {} }, options, file);
   }
   // A headless update only reports an active run: it answers nothing a run
   // asks.
@@ -1417,7 +1501,7 @@ function scopeQuestions(context: Context, run: Run): Question[] {
 
 // The report of a run, before describing what it asks.
 function runReport(run: Run): AdoptReport {
-  const { cli, standards, profile, platform, checks } = run.selection;
+  const { cli, standards, profile, platform, checks, accounts } = run.selection;
   return skeleton(
     {
       cli: cli.version,
@@ -1426,8 +1510,10 @@ function runReport(run: Run): AdoptReport {
       profile,
       platform,
       checks,
+      ...(accounts === undefined ? {} : { accounts }),
     },
     [],
+    changedAccountRoles(run.previousComplete?.selection.accounts, accounts),
   );
 }
 
@@ -1436,11 +1522,13 @@ function runReport(run: Run): AdoptReport {
 function skeleton(
   selection: AdoptReport["selection"],
   questions: Question[],
+  changedAccounts: string[],
 ): AdoptReport {
   return {
     format: formats.adopt,
     outcome: "incomplete",
     selection,
+    ...(changedAccounts.length ? { changedAccounts } : {}),
     missing: questions.filter(unanswered).map((question) => question.id),
     reused: [],
     blockers: [],
@@ -1689,7 +1777,28 @@ function withSteps(
   const headless = context.mode === "headless";
   const report: AdoptReport = headless
     ? { ...base, headless: true, deferred: context.deferred ?? [] }
-    : base;
+    : { ...base };
+  if (context.mode !== "terminal" && report.outcome !== "complete") {
+    const patch = report.run ? {} : context.accountPatch;
+    report.answers = {
+      ...report.answers,
+      questions: [
+        ...report.answers.questions,
+        {
+          id: "accounts",
+          question: "Which platform accounts should the project record?",
+          context: report.run
+            ? "The active run keeps its selection. Continue with null or omit this entry."
+            : "Optional. Set a role to one login, or use an empty string to delete a recorded role. Omit a role to keep it. Null or omission leaves every role unchanged.",
+          details:
+            (report.run
+              ? report.selection.accounts
+              : context.recordedAccounts) ?? {},
+          answer: Object.keys(patch).length ? patch : null,
+        },
+      ],
+    };
+  }
   // Before a run installs it, nothing establishes the project's runtime, so
   // only a run's steps name it.
   const cli = continuationCommand(root, cliVersion, !!report.run);
@@ -1993,6 +2102,24 @@ export function adoptSummary(report: AdoptReport) {
               "Check location",
               selection.checks ? code(selection.checks) : "unanswered",
             ],
+            ...(selection.accounts
+              ? [
+                  [
+                    "Accounts",
+                    Object.entries(selection.accounts)
+                      .map(([role, login]) => code(`${role}=${login}`))
+                      .join(", "),
+                  ],
+                ]
+              : []),
+            ...(report.changedAccounts
+              ? [
+                  [
+                    "Changed account roles",
+                    report.changedAccounts.map(code).join(", "),
+                  ],
+                ]
+              : []),
           ],
         ),
         ...(version && unreadReleases.has(version)

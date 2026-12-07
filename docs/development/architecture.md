@@ -1091,6 +1091,13 @@ ends of renames. The verdict reads local Git state without running checks or
 changing the project; it neither certifies continuing compliance nor changes
 the report's exit status.
 
+Account declarations raise `lock/v4`, `run/v9`, `inspection/v11`, `status/v11`,
+`check/v4`, `answers/v3`, and `adopt/v4`. Older CLIs refuse the integrity lock
+before rewriting the selection. Locks v2 and v3 still describe readable
+account-free adoptions. Answers v2 remain readable with their original question
+kinds. Operation and discovery inputs add an optional map under the author-input
+exception. The work request already binds the entire selection by digest.
+
 ## Updates, interruption, and retirement
 
 An update moves an adopting project from its current selection to a candidate

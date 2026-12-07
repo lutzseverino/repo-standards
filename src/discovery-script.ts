@@ -258,6 +258,9 @@ export async function draftScope(options: {
       profile: options.selection.profile,
       platform: options.selection.platform,
       checks: options.selection.checks,
+      ...(options.selection.accounts === undefined
+        ? {}
+        : { accounts: options.selection.accounts }),
     };
     const { outcome, stdout, stderr } = await invoke(
       script.run.executable,
