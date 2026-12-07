@@ -1,3 +1,4 @@
+import { changedAccountRoles } from "./accounts.js";
 import { ProductError } from "./errors.js";
 import type {
   Declaration,
@@ -61,6 +62,7 @@ const selectionComponents = [
   "profile",
   "platform",
   "checks",
+  "accounts",
 ] as const;
 type SelectionComponent = (typeof selectionComponents)[number];
 
@@ -300,6 +302,10 @@ export function compareUpdate(
   }
   // Every changed selection component is named together; an unchanged
   // selection is re-applied.
+  const changedAccounts = changedAccountRoles(
+    recorded.selection.accounts,
+    candidate.selection.accounts,
+  );
   const changed: Record<SelectionComponent, boolean> = {
     cli: candidate.selection.cli.version !== recorded.selection.cli.version,
     standards:
@@ -309,6 +315,7 @@ export function compareUpdate(
     profile: candidate.selection.profile !== recorded.selection.profile,
     platform: candidate.selection.platform !== recorded.selection.platform,
     checks: candidate.selection.checks !== recorded.selection.checks,
+    accounts: changedAccounts.length > 0,
   };
   const blockers = productState
     ? stateIntegrityBlockers(recorded, productState)
@@ -348,6 +355,7 @@ export function compareUpdate(
     report: {
       update: selectionComponents.filter((component) => changed[component]),
       previousSelection: recorded.selection,
+      ...(changedAccounts.length ? { changedAccounts } : {}),
       retired,
       updateClass,
       contextualChanges,

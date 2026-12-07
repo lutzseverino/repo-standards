@@ -154,7 +154,7 @@ const githubRequests = (f: Awaited<ReturnType<typeof adopted>>) =>
 test("an adoption retains no copy of installed exact content that nothing else retains, and the lock records its target", async (t) => {
   const f = await adopted(t);
   const lock = f.lock();
-  assert.equal(lock.format, "repo-standards/lock/v3");
+  assert.equal(lock.format, "repo-standards/lock/v4");
   for (const path of dropped) {
     assert.equal(existsSync(join(f.root, retained, path)), false, path);
     assert.equal(lock.files[`${retained}/${path}`], undefined, path);

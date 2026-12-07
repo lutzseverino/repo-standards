@@ -172,7 +172,7 @@ function fixture(
                 2,
               );
               const report = {
-                format: "repo-standards/adopt/v3",
+                format: "repo-standards/adopt/v4",
                 outcome: options.outcome ?? "complete",
                 selection: { ...selection, cli: "10.0.0", platform: "github" },
                 missing: [],
@@ -231,7 +231,7 @@ function fixture(
             format:
               statuses === 1
                 ? "repo-standards/status/v8"
-                : "repo-standards/status/v10",
+                : "repo-standards/status/v11",
             readyToCommit: statuses === 1 ? true : (options.ready ?? true),
             selection: {
               cli: {

@@ -38,7 +38,12 @@ it, and without `--platform` a profile that supports several fails with
 `PLATFORM_REQUIRED`. A platform the profile does not support fails with
 `UNKNOWN_PLATFORM`. The selected platform's declarations are inspected, and the
 others are left out before scope. Without source flags, inspection keeps the
-recorded platform and check location, and `--platform` and `--checks` are usage errors.
+recorded platform, check location, and accounts. Retained inspection and start
+reject `--platform`, `--checks`, and `--account`. With the full source, version,
+and profile triple, repeat `--account role=login` to patch the recorded accounts,
+or use `--account role=` to delete a role. The inspection identity binds the
+resulting map. [Recording platform accounts](adoption-run.md#record-platform-accounts)
+describes the login syntax and carry-forward rules.
 For a profile offering several check locations, add `--checks <value>`; missing
 and unoffered choices fail with `CHECK_LOCATION_REQUIRED` and
 `UNKNOWN_CHECK_LOCATION`, respectively. Both filters apply before discovery. The
@@ -189,7 +194,7 @@ the tag-cache location must resolve outside the project, including via symlinks.
 
 ## Report and inspection identity
 
-Every report has the single format `repo-standards/inspection/v10`. A profile
+Every report has the single format `repo-standards/inspection/v11`. A profile
 with discovery declarations adds the `discovery` and `sourceResolved` fields
 described [below](#discover-contextual-file-scope):
 
@@ -529,7 +534,7 @@ record the same way.
 
 A selected repository declaration with `discovery` uses two read-only inspections.
 The first invocation uses the same source, version, profile and project flags
-shown above. Its `repo-standards/inspection/v10` report adds discovery instructions,
+shown above. Its `repo-standards/inspection/v11` report adds discovery instructions,
 eligible evidence, a request identity, and `DISCOVERY_REQUIRED` in `start.blockers`.
 The report still includes exact changes, contextual guidance, and all operations.
 Unresolved declarations remain in `sourceResolved`; they do not manufacture
@@ -700,7 +705,7 @@ because their discovery guidance, rules and fresh draft are unchanged and their
 paths exist, and from the answers it asks for.
 
 After ordinary discovery completion, retained `inspect --json` remains
-`repo-standards/inspection/v10` and exposes `historicalScope` as
+`repo-standards/inspection/v11` and exposes `historicalScope` as
 `repo-standards/scope-history/v7`: the last complete run's accepted inspection
 identity, materialized concrete selection, and, when that run discovered scope,
 its source-resolved declarations and discovery proposal, rationale, guidance,
@@ -722,8 +727,8 @@ scope-history v6. Both readable formats retain discovery drafts.
 Retained inspection reads the committed durable state, which is
 `repo-standards/state/v8`, the only state format written, with the last
 complete run's [work evidence](script-protocol.md#observed-adoption-scope) as
-identities and deltas; `status` echoes it as `repo-standards/status/v10`. The
-older readable `repo-standards/state/v7`, `repo-standards/lock/v2` and
+identities and deltas; `status` echoes it as `repo-standards/status/v11`. The
+older readable `repo-standards/state/v7`, `repo-standards/lock/v2`, `repo-standards/lock/v3`, and
 scope-history v6 are read as
 the adoption an update replaces. Retained inspection rejects a committed state,
 retained scope history, or integrity lock in any other older format with

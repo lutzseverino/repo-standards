@@ -110,7 +110,7 @@ function outdated() {
 
 function headless(version) {
   const report = {
-    format: "repo-standards/adopt/v3",
+    format: "repo-standards/adopt/v4",
     headless: true,
     selection: {
       cli: version,
@@ -149,7 +149,7 @@ function headless(version) {
       missing: [],
       blockers: [],
       answers: {
-        format: "repo-standards/answers/v2",
+        format: "repo-standards/answers/v3",
         source,
         questions: [],
       },
@@ -163,7 +163,7 @@ function headless(version) {
       { code: "SOURCE_CHANGED", message: "The source moved its tag." },
     ],
     answers: {
-      format: "repo-standards/answers/v2",
+      format: "repo-standards/answers/v3",
       source,
       questions: [
         {

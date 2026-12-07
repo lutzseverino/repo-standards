@@ -57,6 +57,12 @@ starts the run in that invocation, which exits 0 with its changes ready to
 commit. See [Update the selection](../reference/adoption-run.md#update-the-selection) for the detailed
 update contract and lower-level commands.
 
+To change the repository's declared platform accounts in an ordinary update,
+use `adopt --account role=login` to set a role or `adopt --account role=` to
+remove it. A headless update carries the recorded map forward.
+[Recording platform accounts](../reference/adoption-run.md#record-platform-accounts)
+covers the CLI and answers file.
+
 ### Answers an update reuses
 
 An update carries the last complete adoption's answers forward when what they

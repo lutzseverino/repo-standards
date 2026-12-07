@@ -503,7 +503,7 @@ test("a CLI 10 lock/v1 selection without a check location is retired state that 
     false,
   );
   const lock = f.lock();
-  assert.equal(lock.format, "repo-standards/lock/v3");
+  assert.equal(lock.format, "repo-standards/lock/v4");
   const { checks: _checks, ...selection } = lock.selection;
   const yaml = stringify(selection);
   writeFileSync(join(f.root, ".repo-standards/selection.yaml"), yaml);
@@ -525,7 +525,7 @@ test("a CLI 10 lock/v1 selection without a check location is retired state that 
     assert.deepEqual(error!.details, {
       path: ".repo-standards/lock.json",
       format: "repo-standards/lock/v1",
-      expected: "repo-standards/lock/v3",
+      expected: "repo-standards/lock/v4",
     });
   }
   // An inspection with source flags offers the fresh adoption, whose start
@@ -541,7 +541,7 @@ test("a CLI 10 lock/v1 selection without a check location is retired state that 
   );
   assert.equal(started.result.status, 0, started.result.stdout);
   assert.equal(started.report.outcome, "complete", started.result.stdout);
-  assert.equal(f.lock().format, "repo-standards/lock/v3");
+  assert.equal(f.lock().format, "repo-standards/lock/v4");
   assert.equal(f.lock().selection.checks, "github");
 });
 

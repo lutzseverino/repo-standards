@@ -82,6 +82,7 @@ test("adopt without an answers file prints a complete template and changes nothi
     [
       ["version", "v1.1.0"],
       ["profile", null],
+      ["accounts", null],
     ],
   );
   assert.deepEqual(question(staged.report, "version").choices, [
@@ -127,6 +128,7 @@ test("adopt without an answers file prints a complete template and changes nothi
       ["remote-setup", null],
       ["confirmation", null],
       ["inspection", report.inspection!.identity],
+      ["accounts", null],
     ],
   );
   assert.deepEqual(question(report, "remote-setup").choices, [
@@ -168,7 +170,7 @@ test("adopt without an answers file prints a complete template and changes nothi
         text.stdout.startsWith(`${heading}\n`),
       heading,
     );
-  assert.match(text.stdout, /"format": "repo-standards\/answers\/v2"/);
+  assert.match(text.stdout, /"format": "repo-standards\/answers\/v3"/);
   assert.match(
     text.stdout,
     new RegExp(

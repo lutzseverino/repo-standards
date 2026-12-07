@@ -305,8 +305,9 @@ is left in place unread. A newer format is not retired: it calls for the pinned 
 _Avoid_: Unknown format, legacy state
 
 **Selection**:
-The current CLI version, standards source, published standards version, and
-profile, hosting platform, and check location recorded for an adopting project.
+The current CLI version, standards source, published standards version, profile,
+hosting platform, check location, and optional platform accounts recorded for
+an adopting project. Consumers define the account roles.
 _Avoid_: Resolved selection, desired configuration
 
 **Resolved selection**:

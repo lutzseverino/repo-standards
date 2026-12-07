@@ -1,3 +1,4 @@
+import type { Accounts } from "./accounts.js";
 import type { Impact, ReleaseAction } from "./adopter-action.js";
 import type { Declaration } from "./model.js";
 import type { ReusedAnswer } from "./reused-answers.js";
@@ -21,6 +22,7 @@ interface Selection {
   profile: string;
   platform: string;
   checks: string;
+  accounts?: Accounts;
 }
 interface OperationDefinition {
   declaration: string;
@@ -44,6 +46,7 @@ export interface InspectionReport {
   selection: Selection;
   previousSelection?: Selection;
   update?: string[];
+  changedAccounts?: string[];
   updateClass?: "exact" | "contextual";
   contextualChanges?: { id: string; changes: string[] }[];
   resolved: { declarations: Declaration[] };
@@ -181,7 +184,10 @@ function list(values: string[], empty: string) {
   return values.length ? values.join(", ") : empty;
 }
 
-function selectionRows(selection: Selection) {
+function selectionRows(
+  selection: Selection,
+  includeAccounts = !!selection.accounts,
+) {
   return [
     ["CLI", code(selection.cli.version)],
     ["Standards source", code(selection.standards.repository)],
@@ -190,6 +196,19 @@ function selectionRows(selection: Selection) {
     ["Profile", code(selection.profile)],
     ["Platform", code(selection.platform)],
     ["Check location", code(selection.checks)],
+    ...(includeAccounts
+      ? [
+          [
+            "Accounts",
+            list(
+              Object.entries(selection.accounts ?? {}).map(([role, login]) =>
+                code(`${role}=${login}`),
+              ),
+              "none",
+            ),
+          ],
+        ]
+      : []),
   ];
 }
 
@@ -351,24 +370,34 @@ export function inspectionSummary(report: InspectionReport) {
   const update = report.update !== undefined;
   const parts = [`# Repo Standards ${update ? "update" : "adoption"} proposal`];
   const previous = report.previousSelection;
-  const before = previous ? selectionRows(previous) : undefined;
+  const includeAccounts = !!(previous?.accounts || report.selection.accounts);
+  const before = previous
+    ? selectionRows(previous, includeAccounts)
+    : undefined;
   parts.push(
     section(
       "Selection",
       [
         table(
           ["Component", "Before", "After"],
-          selectionRows(report.selection).map(([name, value], index) => [
-            name!,
-            before ? before[index]![1]! : "none",
-            value!,
-          ]),
+          selectionRows(report.selection, includeAccounts).map(
+            ([name, value], index) => [
+              name!,
+              before ? before[index]![1]! : "none",
+              value!,
+            ],
+          ),
         ),
         update
           ? `Changed components: ${list(report.update!, "none")}.`
           : report.retiredState
             ? "Initial adoption over retired product state."
             : "Initial adoption.",
+        ...(report.changedAccounts
+          ? [
+              `Changed account roles: ${report.changedAccounts.map(code).join(", ")}.`,
+            ]
+          : []),
       ].join("\n\n"),
     ),
   );
