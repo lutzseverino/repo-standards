@@ -17,8 +17,8 @@ alternatives.
   scripts; amended by ADR 0024, an update reuses a scope whose discovery
   evidence is unchanged.
 - [Amend scope without redefining installed ownership](0004-amend-scope-without-redefining-installed-ownership.md):
-  superseded by ADR 0009; an active run accepted confirmed additions to its
-  discovered scope while keeping its selection and installed expectations.
+  superseded by [ADR 0009](0009-correct-scope-by-adopting-again.md), which
+  records how to correct scope by adopting again.
 - [Retain work evidence as identities and deltas](0005-retain-work-evidence-as-identities-and-deltas.md):
   committed state keeps each work interval as observation identities and the
   delta between them.
