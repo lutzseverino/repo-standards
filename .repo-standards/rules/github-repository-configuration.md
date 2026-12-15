@@ -34,15 +34,20 @@ descriptions:
 | `wayfinder:grilling`  | `bfd4f2` | Design decision requiring discussion                       |
 | `wayfinder:task`      | `bfd4f2` | Task in a planning map                                     |
 
-An open issue carries exactly one `state:` label naming whom it waits on;
-the planning rules' Readiness section governs its maintenance.
-`state:reporter` is only for a fact the outside reporter holds. Facts the
-owner or filing agent lacks wait in `state:owner`, or `state:grill` for the
-owner's intent. `state:carried` waits on no one: another record or ticket
-carries the request's fate, the factory leaves it, and removing it starts
-nothing. Follow the planning rules' Owner questions section for question
-routing and their Triage section for inference. The repository owns `state:ready` readiness; `wontfix` marks an
-issue closed as will not be actioned.
+A readiness application can coexist with a workflow stop. The live stops
+`state:triage`, `state:owner`, `state:grill`, `state:reporter`, `state:carried`
+and `wontfix` each hold execution. People, the factory and an orchestrating
+agent on the owner's account apply and clear stops as their workflows direct.
+Grantors apply readiness. The factory writes its own machine state and its
+triage result's category, model and priority labels. The issue-contract
+validator writes feedback and makes zero label writes, including on close
+and reopen. `state:reporter` is for facts the reporter holds. `state:carried`
+points to the record that carries the request's fate, and the factory leaves
+it. Facts the owner or filing agent lacks wait in `state:owner`, or
+`state:grill` for the owner's intent. `wontfix` marks an issue that will not be
+actioned. The repository owns `state:ready` readiness. Follow the planning
+rules' Owner questions section for question routing and their Triage section
+for inference.
 
 `type:` labels report classification. Missing, multiple or mismatched category
 labels are reported discrepancies only: they never select a contract, change
@@ -218,7 +223,10 @@ its reason. A later stale base follows the overlap decision and bound above.
 Read both the authoritative implementation contract, resolved under the
 contribution guide's Implementation contracts section, and the worker's
 handoff in the pull request body's Delivery subsection. Either can require
-owner review; an omission in one cancels no designation in the other. Carry
+owner review; an omission in one cancels no designation in the other. A gate
+label or its action record is only a temporary delivery hold, never a
+designation. Establish a designation independently from the contract or handoff,
+including after the gate clears. Carry
 the designation and its source into that handoff and a designation delivery
 record under the `comments` rules, even when no worker handoff is required.
 
@@ -227,9 +235,12 @@ approval of the current head. Record the approval's source and head SHA as a
 delivery record under the `comments` rules. Any head change requires renewed
 owner approval; approval of an earlier head does not authorize the new one.
 Passing checks, a configured external review, its absence or timeout, and an
-app-author review-policy skip never substitute for owner approval. When approval
-is missing, follow the planning rules' owner-question handoff and leave the
-PR unmerged.
+app-author review-policy skip never substitute for owner approval. Missing
+approval leaves the PR unmerged: follow Delivery gates only while a live
+`gate:` label holds delivery. Without a live gate,
+follow the planning rules' owner-question handoff, including a handoff-only
+designation or renewed approval after the owner cleared the gate. Never add a
+gate to substitute for that question.
 
 Verify designation and current-head approval from these records, including
 after handoff or resumption. Both profiles enforce this gate without changing
@@ -237,6 +248,23 @@ merge ownership. In standard, the otherwise authorized merging agent,
 ordinarily the implementer, enforces it without factory labels, pickup or
 recovery. Follow installed factory workflow rules for merge ownership and
 approval-pause continuation. Without a designation, ordinary merge conditions hold.
+
+## Delivery gates
+
+In both Standard and Factory profiles, a live `gate:` label on the PR or any
+closing issue holds delivery at ready-to-merge. Keep the PR ready and open,
+with its holding current-head review and passing checks. Apply no workflow
+stop label for a gate-only wait. Publish a durable action record under the
+`comments` rules, naming every applicable gate and its PR or issue location.
+
+Resume on the same PR, without reapplying readiness, only after every relevant
+gate clears; partial clearance still holds delivery. Reuse an unchanged head's holding review without posting
+another. A gate or action record creates no owner-review designation. Without
+an independently recorded designation, ordinary merge conditions apply after
+clearance. Genuine designations, independent owner questions, current-head
+approval and merge ownership retain their own force; clearance answers no
+question and clears no question stop. Factory-specific gate setup and
+continuation follow installed `factory-workflow` rules.
 
 ## Required-check authority and merge gate
 
@@ -267,13 +295,12 @@ guide names, and merge itself requires positive success for every declared name
 on the exact current head.
 A completed successful check run or successful commit status qualifies, except
 at `runner`: there each declared name counts only commit statuses created by
-the account the `REPO_CANON_RUNNER_ACCOUNT` repository variable names, and
-check runs and other creators' statuses satisfy nothing. Wait and merge
-refuse for the owner while it is unset. A failed read (HTTP 403, or another
-failure other than not found) trusts no account beyond `github-actions[bot]`,
-so the runner's statuses satisfy nothing, and the refusal names the missing
-"Variables: read" permission on the caller's credential. Missing,
-pending, failed, cancelled, timed-out, skipped and neutral results do not.
+the login declared as `accounts.runner` in the destination's
+`.repo-standards/selection.yaml`. Wait and merge read it at the same pinned
+default-branch commit as the required-check declaration. They refuse for the
+owner when the account declaration is missing, invalid or unreadable. Check
+runs and statuses from other creators satisfy nothing at `runner`. Missing,
+pending, failed, cancelled, timed-out, skipped and neutral results never count.
 Older-head success and earlier attempts cannot satisfy later pending or failed
 attempts. Incomplete, unreadable or ambiguous evidence refuses merging. Wait
 uses this same authority and interpretation: absence of checks never turns
@@ -313,7 +340,7 @@ one of those locations instead. Results come from these posters:
 
 - `github`: the installed workflows, as `github-actions[bot]`.
 - `runner`: the runner, through Repo Canon's neutral entry point, as the
-  account `REPO_CANON_RUNNER_ACCOUNT` names: issue-contract results,
+  account declared as `accounts.runner`: issue-contract results,
   `PR metadata` and `Runner checks`.
 - `self-reported`: the worker posts `PR metadata` after its last body edit;
   the separate review run posts `Review rerun` and `PR metadata`. Nobody
@@ -371,6 +398,37 @@ above:
 ```sh
 npm exec --yes --package @lutzseverino/repo-standards@12.0.0 -- repo-standards-update
 ```
+
+### Evaluate open issue contracts after installation
+
+Local adoption and upgrade request one evaluation per open issue at
+`github` after default carries the installed validator and its dispatch
+receiver. Defer the evaluation fix until the installation merges, including
+upgrades over an older validator, and recover with the next local `adopt`.
+Headless updates defer the fix under the ordinary remote-setup rule. At
+`runner`, the repository runner owns evaluation through the neutral entry
+point. At `self-reported` the evaluation fix is inapplicable.
+
+The evaluation report names acknowledged and outstanding requests and their
+recovery. It also lists readiness grants that do not carry over and
+factory-opened issues without the Canon writer line. When account evidence
+is unavailable, the report marks the affected inventory incomplete. A request
+grants no readiness. Record adopted versions, evaluation results, both
+applicable drain inventories and approved exact-revision re-grants. Resolve
+incomplete entries and confirm verdicts before acting on them. Later revisions
+of legacy factory-opened issues without Canon writer provenance require a
+person's grant. Preserve historical notice and writer evidence as published.
+Follow “Drain grants after evaluation” in Repo Canon's adoption guide.
+
+The seven-day observation applies only to the coordinated Canon/Scriptorium
+rollout. Its orchestrator records start and completion on the rollout's
+tracking issue. Start only after evaluation results, both applicable drain
+inventories and logged re-grants are complete for every participating
+repository; complete observation after seven days without a rollout-caused
+readiness refusal or factory owner-stop. Ordinary adoptions follow only the
+general evaluation and re-grant steps. See “Coordinated rollout observation”
+in Repo Canon's adoption guide for the recorded decision and tracking
+instructions.
 
 ## Trusted review configuration
 
@@ -510,12 +568,66 @@ implementation contract against its issue on the Spec axis, and leaves exactly
 one review of that head under the `comments` rules' Reviews section. Without
 an issue, review against the PR's decision-bearing body.
 
+From round 2 on, or when the PR already has a counted non-holding head, both
+axes check exactly three things on the new head:
+
+1. Each open finding from earlier rounds is fixed.
+2. Nothing regressed in the diff since the last reviewed head.
+3. The acceptance criteria hold on realistic inputs: formats and values the
+   host or adopter actually produces, rather than adversarial review strings.
+
+File every other observation as a follow-up under planning's Findings section,
+and list it as a Filed row in that round's review. It neither holds the PR nor
+makes the round hand back or fail. Reassessing a later round keeps this scope.
+
+Each finding names its acceptance criterion, or states `Criterion: none`.
+Before sorting by size, compare it with the **Open** findings in the latest complete
+assessment of the preceding reviewed head, regardless of reviewer account.
+A finding against the same acceptance criterion is a **contract**
+finding: ask what gives way under that criterion and take the contract-question
+route, leaving the PR draft and the issue in `state:grill`. A missing criterion
+is not a match. Fixed and Filed rows retain history only: neither makes a
+criterion active on that preceding head. A non-consecutive repeat after a
+holding assessment retains its ordinary sort, even when that assessment keeps
+a Fixed row for the criterion.
+
 Fix small findings and revalidate. Larger findings (wrong approach, missing
-acceptance criterion or large rework) return to implementation on the same PR
-with that round's review as input; whoever ran the review relaunches it. A later
-round still carrying a larger finding stops without converging, reports why
-and leaves the PR draft. Wrong or ambiguous contracts move the issue to
-`state:grill` under the planning rules' Owner questions section.
+acceptance criterion or large rework) may return once to implementation on the
+same draft PR, with its first round review as input. A later round with a
+larger finding stops without converging and leaves the PR draft. A hand-back ends the reviewing run with its review link. The operator or
+factory launches a fresh implementing session on that same PR, then a fresh
+independent reviewing session that wrote none of the implementation. A
+reviewer never implements by relaunching its own child and reviewing that
+child's result. These checkpoints retain the PR's hard limit of two
+implementation attempts. The opening implementation and its one hand-back
+share the allowance across hand and factory runs.
+
+Count distinct reviewed heads whose latest complete submitted review did not
+hold, using the current or accepted former Reviews record, in submission order
+and across accounts. A holding review or a record without a readable head adds
+nothing. Same-head reassessment adds no head. A retry or rebase before another
+complete review adds no attempt. Before every implementation continuation or
+launch on an existing PR, reread that PR's reviews. Unreadable reviews stop
+continuation. At two non-holding heads, retain the reviews, leave the PR draft
+and end implementation on it. If the second non-holding review has a
+repeated-criterion contract finding, put the stop card in its contract question
+and route it to `state:grill`. In other cases use the nonconvergence stop.
+Both routes publish the complete stop card durably through the existing issue
+handoff or owner-question route, using the PR for work without an issue. A
+session report or temporary file alone is insufficient. Retain the draft and
+both reviews. Both routes name the counted heads and recommend a **simplify pass**.
+Readiness, contract revision, account changes and resumed sessions grant no
+further attempt on that PR.
+
+Before the allowance is exhausted, wrong or ambiguous contracts take the
+planning rules' Owner questions route in `state:grill`. Every review or
+implementation stop card reports why work stopped, the allowance and counted
+heads when readable, and what grew.
+Compare authored-code additions at the first reviewed and stopped heads against
+each head's merge-base with the PR base. Include the difference and contributing
+paths. Exclude fixture, vendored and generated files and report unavailable
+measurements explicitly. Recommend a **simplify pass** as the default owner
+disposition. It grants no automatic code work or further attempt.
 
 After a recorded grill resolution requires no code change, an independent
 reviewer may reassess the unchanged head against the settled authoritative
@@ -524,17 +636,37 @@ findings. Recheck both Standards and Spec, including the contract against its
 issue. Resolution alone grants no holding result. Update the existing round's
 review under the `comments` rules, retaining the resolved finding and its
 decision source; create neither a duplicate review nor a cosmetic commit.
-This reassessment keeps the round number and convergence bound. Unresolved
+This reassessment keeps the review head and round number. Unresolved
 findings retain their existing routes; a changed head follows the ordinary
 new-head review and validation path.
+
+Before a review would hold, simplify the current head when it has reached
+three implementation rounds or its added lines have grown strictly more than
+30 percent over the first reviewed head. Count the initial implementation
+plus distinct earlier reviewed heads whose latest complete standing assessment
+did not hold, across accounts; reassessments and holding heads add no round.
+Review posting and holding authority remain account-scoped. Measure each
+head's text additions, with Git rename detection, against its merge-base
+with the same current PR base commit. Without a reviewed head, use the current
+head as the first baseline;
+zero-to-positive growth is unbounded, and zero-to-zero is zero.
+
+Run the provider-independent simplify method in `review` only without a
+contract or larger finding. Preserve behavior and acceptance-criterion test
+coverage; every previously passing test must still pass or its removal must
+be justified in the review. Push actual simplifications, rerun required checks
+and review the resulting head before holding. Record added lines before and
+after, or explain a no-change pass. Below both triggers, retain the ordinary
+review path. Simplification grants no extra implementation attempt and never
+bypasses the existing nonconvergence or delivery gates.
 
 A round with no open finding holds: mark the PR ready and deliver under the
 guide's Merging section. The round's review lists its open, fixed and filed
 findings, and declines are answered in their threads. Only the reviewing
-account's complete standing reviews submitted on the head they name count as
-rounds. Resume delivery, including after interruption, only while its latest
-complete review holds on the current head. Installed factory workflow rules
-govern owner-gate stops.
+account's complete standing reviews submitted on the head they name authorize
+review reassessment or readiness. Resume delivery, including after interruption,
+only while that account's latest complete review holds on the current head.
+Installed factory workflow rules govern owner-gate stops.
 
 ## Factory app-author review policy
 
@@ -674,54 +806,36 @@ of an absent review is required.
 
 ## Readiness roles
 
-Applying `state:ready` needs the repository `admin`, `maintain`, or `triage`
-role. The `triage` role is the explicit authorization for a triaging agent. A
-`write` role, an author association, a bot identity, or a passing structure
-check supplies no authority, and the issue-contract workflow removes readiness
-that an actor without one of these roles applied.
+A person with repository `admin`, `maintain` or `triage` can grant
+readiness for the exact revision in the validator's notice. Apply
+`state:ready` and remove `state:triage` when granting. An orchestrating agent
+uses the owner account and records each grant. A `write` role, an author
+association, a bot identity or a passing structure check supplies no
+authority.
 
-The factory's own triage run is the one exception. Where `.scriptorium/config.json`
-names the factory's triage result under `triageResult`, readiness its `author`
-account applies counts without a role when the current Agent Brief is the
-triage result that account posted, naming its run, with authenticated proof
-that the selected comment is unedited, and that run did not write the issue.
-Selection itself is independent of that account: an edited brief remains the
-selected contract at a new authenticated source version, requiring fresh notice
-and review, but inherits no factory self-acceptance.
-On a directly authored specification or implementation ticket, that readiness counts without a role when all of these hold:
+The declared factory account can also grant readiness for its own unedited,
+authenticated Agent Brief when the triage run did not write the issue. For a
+direct specification or implementation ticket it needs an independent review
+attestation of the exact selected revision and a validator notice naming that
+attestation. Body-mode triage needs its exact-body publication proof and
+matching notice. An edited or deleted attestation backs no grant, and a review
+attestation backs none on an Agent Brief. A research run that wrote a brief
+never grants its readiness. The validator verifies writer separation and each
+proof at grant time.
 
-- a factory review attestation by that account names its triage run and the
-  exact current body revision;
-- the run did not write the issue;
-- the issue-contract workflow's notice for that revision was evaluated after
-  the attestation.
+The bundled `triage` readiness command waits for the reviewed revision's
+notice before requesting a new grant. It then reports the grantor and revision
+from the validator's verdict and removes `state:triage` when the validator
+confirms the new grant. A repeat request reports the current grant and can
+attach requested missing companions while keeping that grant. The
+[Parent readiness](factory-workflow.md#parent-readiness) gate still applies.
 
-An edited or deleted attestation backs no readiness, and a review attestation
-backs none on an Agent Brief. Without that configuration, readiness comes only
-from the roles above.
-
-Under v1, approval cannot carry across an actual selected-source or
-selected-source-edit change. Authenticated edit identities detect restoration,
-same-second edits and deletion even when restoration repeats the same v1
-content hash; an ended approval never revives. A genuinely
-unchanged selected source keeps its revision bytes and approval across this
-selection change. Category relabeling alone changes neither.
-
-An orchestrating agent that accepts an Agent Brief applies its readiness only
-when the credentials it was given hold one of these roles, and only after the
-issue-contract workflow's revision notice for the brief revision it reviewed.
-With other credentials, or without that notice, it applies no readiness and
-leaves readiness to the owner. A research run that wrote the brief never
-applies its readiness; only the factory's triage run accepts a brief it wrote.
-Readiness it applies is bound to that revision like any other, so an edit to
-the brief removes it until the new revision is reviewed.
-
-These roles authorize an orchestrating agent whose account is a person, bot or
-App alike. It applies readiness through triage's bundled `ready.mjs`, which
-reports the validator's verdict on that same account's event for the reviewed
-revision; its account's eligibility never authorizes manual labels that bypass
-this command or the validator. A failed identity read authorizes no readiness
-writes.
+The posted verdict is the validator's grant judgment. Readers compare its
+application, selected source and observation with live facts and check the
+live stops. A stop keeps the grant intact. Removing ready withdraws it, and
+any subsequent application is a new grant. Changing the selected source or
+its authenticated edit identity permanently ends the old grant. See the
+[issue contract verdict protocol](https://github.com/lutzseverino/repo-canon/blob/e605eb4c71edd001cce58c33719d98650174e728/docs/development/issue-contract-v5.md).
 
 ## Native blockers
 

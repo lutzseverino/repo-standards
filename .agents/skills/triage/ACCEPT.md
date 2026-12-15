@@ -3,8 +3,12 @@
 ## Accept mode
 
 1. **Read the revision** in the validator's current notice; without one, stop as [Accept a brief that holds](#accept-a-brief-that-holds) step 1 says. If this session published it, refuse: post nothing, and report that another session must review it.
-2. **Review it** as the [contract review](REVIEW.md) says, or the [intent-bound path](ORCHESTRATING.md#intent-bound-path)'s step 6 for a direct contract, running each read-only check of live facts the contract names.
-3. **Post one verdict comment**: `**Verdict:**` holds or does not hold, `**Revision:**` the exact `sha256:` reviewed, and `**Findings:**`, one bullet each with its evidence, live checks' results included. Its lead line states the verdict, and it ends with the triage disclosure footer, as `.repo-standards/rules/comments.md#disclaimers` says. A failing verdict is the writer's correction list.
+2. **Review it** using the shared [contract assessment](REVIEW.md).
+3. **Publish separate revision evidence** through [Posting](../writing-for-agents/POSTING.md), then
+   link it from the hand summary when one has an operator. If you cannot edit
+   that summary, deliver the verdict permalink to its operator for the update;
+   retain the separate verdict and report any handoff gap. Post one verdict
+   comment for this exact revision, passing or failing: `**Verdict:**` holds or does not hold, `**Revision:**` the exact `sha256:` reviewed, and `**Findings:**`, one bullet each with its evidence, live checks' results included. Its lead line states the verdict, and it ends with the triage disclosure footer, as `.repo-standards/rules/comments.md#disclaimers` says. For a correction, give the writer the failing verdict and start again at step 1 once the new revision is published.
 4. **Accept** a holding revision as [Accept a brief that holds](#accept-a-brief-that-holds) says.
 
 ## Accept a brief that holds
@@ -24,7 +28,11 @@
    node <this skill's directory>/ready.mjs <issue> <sha256:reviewed-revision> <model-label>
    ```
 
-   The command applies `state:ready`. Omit the model label when the installed rules ask for none. Additional companion labels, such as `factory:skip`, follow the revision; `--repo owner/name` selects another repository. Run it in the foreground with Node.js 24 or 26, bounded by your command timeout; it uses the current `gh` credential and needs no install. Exit zero confirms the validator approved that revision by your account; a nonzero exit explains the refusal or rejection. Review a changed revision again before retrying. To supply missing companions on an already approved revision, run the same command.
+   Omit the model label when the installed rules ask for none. Additional companion labels, such as `factory:skip`, follow the revision. Use `--repo owner/name` to select another repository. Run it in the foreground with Node.js 24 or 26 and bound it by your command timeout. It uses the current `gh` credential and needs no install.
+
+   For a new grant, the command waits for the reviewed revision's notice, applies `state:ready` and waits for the validator's verdict. Once a v5 verdict confirms the grant, it clears the original `state:triage` application and reports any live stop added during the wait. Exit zero reports the grantor and revision. If the grant is stale, remove the existing `state:ready` label and review the current notice before retrying.
+
+   Repeating the command reports the existing current grant. To attach missing companions, pass their labels in the same command. Answer a live stop by removing its label. For a parent, the latest-link-time fallback renews readiness after the latest ticket link appears.
 
 5. **Record blockers.** Add a native blocker for each issue whose work must land first.
 6. **Tell the owner** what you accepted, with links to each brief, the labels you applied, the blockers you added, and every answer you inferred, so they can veto it.

@@ -16,7 +16,7 @@ through the planning rules' Publication and amendments route; invoke `to-spec`
 if absent. For an amendment, consume the revised specification and work only
 the delta under that route.
 
-Explore unfamiliar code; use the project's glossary and applicable ADRs.
+Explore unfamiliar code using the project's glossary. Check which reasons in relevant ADRs still apply to the implementation this specification calls for.
 Look for prefactoring that makes implementation easier.
 
 ## 2. Draft vertical slices
@@ -75,9 +75,13 @@ through the planning rules' Publication and amendments and Readiness route.
 Work the **frontier**: ready tickets whose blockers are done. Follow the
 contribution guide's Implementation contracts rule for progress and closure;
 keep the parent open, changing its contract only for an authorized amendment.
-Record publication progress in comments and native sub-issue states.
+Record publication outcomes through [Posting](../writing-for-agents/POSTING.md) and native
+sub-issue states.
 
 ## Reads
+
+- The `writing-for-agents` skill's `POSTING.md`: ordinary and evidence
+  publication. If missing, use the target's installed comment rules.
 
 Paths are relative to the repository root.
 
@@ -91,7 +95,7 @@ Paths are relative to the repository root.
   canonical role names.
 - `.repo-standards/rules/comments.md`: posting rules. If absent, post bodies
   and comments as the publication reference describes.
-- `GLOSSARY.md` and `docs/adr/`: vocabulary and decisions. If missing, use the
+- `GLOSSARY.md` and `docs/adr/`: vocabulary and reasons for existing choices. If missing, use the
   codebase's words.
 - The installed rules looked up by `repository-standards`, including
   `github-repository-configuration`: readiness companion labels and host-access

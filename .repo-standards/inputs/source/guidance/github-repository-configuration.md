@@ -104,17 +104,18 @@ unconfirmed freshness stop delivery.
 
 ## Remote setup
 
-The `canonical-labels` and `pull-request-integration` fixes are remote setup:
-they change GitHub's settings for the repository, not project files. Each has
-a read-only readiness probe that inspection runs before anything is written.
-A probe is ready only when its fix could run:
+The `canonical-labels`, `pull-request-integration` and
+`issue-contract-evaluation` fixes are remote setup. They leave project files
+alone. Each has a read-only readiness probe that inspection runs before
+anything is written. For a fix that uses GitHub, the probe checks that:
 
 - GitHub CLI (`gh`) 2.57.0 or newer and Git 2.18.0 or newer are installed;
 - the repository-local Git remotes name exactly one github.com repository, and
   GitHub resolves that same repository;
 - `gh` has an authenticated active account for github.com;
-- that account has write, maintain, or admin access for `canonical-labels`,
-  and admin access for `pull-request-integration`.
+- that account has write, maintain, or admin access for `canonical-labels`
+  and GitHub evaluation dispatches. `pull-request-integration` needs admin
+  access.
 
 Otherwise the probe is not ready and its reason names what to do, such as
 installing `gh`, resolving the remotes, or signing in with
@@ -127,12 +128,43 @@ remote setup once its probe is ready. A probe changes nothing, locally or on
 GitHub, and does not read the labels, rules, or settings its fix reconciles,
 so a ready fix can still return `confirmation-required` or `blocked`.
 
-`canonical-labels` renames each workflow state or category label the rules'
-families replace in place, so its issues keep it. Readiness approved before the
-rename names the former label, so the issue-contract workflow removes it on
-its next run; review each such issue's current revision again before applying
-`state:ready`. Issues left with a former label that has no single successor
-get `state:triage` and go back to triage.
+`canonical-labels` renames former workflow state or category labels with a
+single successor in place, so their issues keep them. Split labels such as
+`needs-info` and `factory:needs-input` remain unchanged until an authorized
+workflow writer resolves each affected issue. People, the factory and the
+orchestrating agent write stop labels under their applicable workflows; they
+choose the issue's next state and remove its resolved legacy label. Label
+setup does not choose that state, and the validator writes no labels: no
+evaluation automatically adds `state:triage` or grants readiness. Readiness
+remains the authorized grantor's review of the exact published revision under
+the rules' **Readiness roles** section. The evaluation report identifies
+readiness whose old approval cannot carry over.
+
+At `github`, the evaluation probe checks the receiver and validator module bytes at
+one default-branch commit. If default is missing them or still has the
+previous release, defer the fix and run local `adopt` after merging the
+installation. The fix rechecks availability, enumerates every page of open
+issues, and requests one evaluation per issue. It reports acknowledged,
+failed and outstanding requests by issue. When a dispatch is unconfirmed,
+check for a fresh notice before repeating it. The validator publishes the
+verdict when the evaluation runs.
+
+Headless updates defer this remote setup along with the other fixes. At
+`runner`, the report names the affected issues and the neutral evaluation
+entry point for the repository's runner. At `self-reported`, a local run
+reports the evaluation as not applicable.
+
+The report lists ready issues whose grants do not carry over and
+factory-opened issues whose bodies lack the Canon writer line. Grant
+inspection and the writer inventory use the accounts declared in the pinned
+destination selection. Missing evidence makes the affected inventory
+incomplete.
+Follow [Drain grants after evaluation](../docs/usage/adopt-repo-canon.md#drain-grants-after-evaluation)
+to record hand re-grants and later person grants for revised legacy issues.
+The seven-day observation applies only to the coordinated Canon/Scriptorium
+rollout, whose orchestrator records start and completion on its tracking issue
+under [Coordinated rollout observation](../docs/usage/adopt-repo-canon.md#coordinated-rollout-observation).
+Ordinary adoptions need only the general evaluation and re-grant steps.
 
 ## Required checks
 
@@ -217,7 +249,7 @@ development guide names; the repository owns that command.
 
 At `runner`, the runner posts issue-contract results, `PR metadata` and
 `Runner checks` through Repo Canon's neutral entry point, and wait and merge
-count only statuses from the account `REPO_CANON_RUNNER_ACCOUNT` names. At
+count only statuses from the account declared as `accounts.runner`. At
 `self-reported`, the worker and the separate review run post `PR metadata`,
 the review run posts `Review rerun`, and nobody posts issue-contract results,
 so the owner applies readiness. At both locations, the standards update

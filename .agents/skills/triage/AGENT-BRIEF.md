@@ -90,11 +90,10 @@ installed rules retain merge ownership and continuation.
 
 ## Triage notes
 
-Notes follow the brief; earlier fact-finding and decisions use separate notes
-comments. Keep notes collapsed under the [template](#template)'s summary with
-owner-question/inferred-intent counts and model; show questions and inferred
-intent above it when present. Apply installed publication and comment rules
-for placement and disclosure. Cover:
+Route notes, fact-finding and decisions through [Posting](../writing-for-agents/POSTING.md),
+retaining separate Brief evidence. Collapse accompanying notes under the
+[template](#template)'s question/inference counts and model; show questions and
+inferred intent above it. Apply installed publication/disclosure rules. Cover:
 
 - **Path:** code-bound or intent-bound and why.
 - **Verification:** reproduction, code paths, tests and redundancy-search locations.

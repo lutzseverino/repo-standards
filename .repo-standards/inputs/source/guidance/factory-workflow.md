@@ -5,10 +5,14 @@ or directories. Adoption installs its rules for the whole repository.
 
 ## Host compatibility
 
-The shipped `.scriptorium/config.json` is configuration version 3. Only
-Scriptorium v4 accepts it. Scriptorium v3 refuses it and pauses the
-repository. Deliver this adoption only once the serving host runs
-Scriptorium v4, updating the repository and its host together.
+The shipped `.scriptorium/config.json` uses configuration version 3 and sets
+`labels.carried` to `state:carried`. Scriptorium v4.4.0 introduced that role.
+The Factory profile also consumes v5 issue-contract verdicts. Before merging
+an adoption or update, upgrade to Scriptorium v5.0.0 or a compatible later
+release. That version reads Canon's grant verdict and emits Canon writer run
+lines, which the trusted account adoption needs. After merging, verify
+configuration acceptance, v5 verdict reads, resumed pickups, and the effective
+carried role.
 
 Version 3 replaces version 2's single `skill` and `arguments` with
 `runKinds`, which turns on `triage`, `implement` and `review` and maps each to
@@ -23,27 +27,47 @@ names every label the factory reads or writes by role, in the `state:`,
 `gate:`, `factory:` and `priority:` families, with no role for answers a run
 waits on. `contractResult` stays the issue-contract workflow's result, with
 `marker` `repo-canon:issue-contract-state` and `author`
-`github-actions[bot]` at `github`. At `runner`, the adopter sets
-`REPO_CANON_RUNNER_ACCOUNT` to the runner account's REST login (including
-`[bot]` for an App), sets `contractResult.author` to the same login, and grants
-**Variables: read** to each readiness/merge credential. The validator uses its
-own acting login without reading the variable; readers trust the variable's
-value on success and only `github-actions[bot]` when unset or unreadable.
-Unreadable configuration refuses runner readiness with the permission named.
-At `self-reported`, no contract results are posted and readiness stays with
-the owner. `triageResult` names the marker and account of the
-factory's triage result, which the issue-contract validator reads to approve
-readiness the triage run applies. There is no factory configuration
-compatibility layer.
+`github-actions[bot]` at `github`. At `runner`, set
+`contractResult.author` to the REST login declared as `accounts.runner` in
+the repository selection, including `[bot]` for an App. The validator uses
+its acting login for its own results. At `self-reported`, readiness stays
+with the owner.
 
-The `babysit` merge check reads labels only from `.scriptorium/config.json` on
-the destination default branch, the trusted base, and accepts versions 1, 2
+Declare `accounts.factory` to allow that account to grant readiness with
+Canon writer provenance or an authenticated Canon attestation. For the CLI
+minimum and migration, see
+[Declare trusted accounts](../docs/usage/adopt-repo-canon.md#declare-trusted-accounts).
+
+Through R1, the `babysit` merge check reads labels from `.scriptorium/config.json`
+on the destination default branch, the trusted base, and accepts versions 1, 2
 and 3 there. A configuration found only at the legacy `.factory/config.json`
 supplies no holds. For the update window, follow the
 [factory toolchain image guidance](factory-sandbox-image.md)'s pre-merge check
 that no open issue or pull request carries a legacy hold label. The factory
 profile installs the `factory` skill for ongoing operations, including pause
 and resume through the repository hold.
+
+## Model guidance and hand launches
+
+Review existing hand-launch instructions against the
+[Model selection rules](../rules/factory-workflow.md#model-selection) and the
+[Scriptorium v5.0.0 migration guidance](https://github.com/lutzseverino/scriptorium/blob/scriptorium-v5.0.0/docs/usage/host.md#migrating-from-the-original-191-selection).
+Retire unconditional status-based substitution advice and narrower-label
+stand-in promises. The verified release and migration decision are recorded in
+[Scriptorium #347](https://github.com/lutzseverino/scriptorium/issues/347#issuecomment-7338167221).
+Source publication, adoption of these rules and host migration retain their
+separate delivery and authorization gates.
+
+## Canon label roles
+
+The R1 bridge installs Canon label-role policy while merge and readiness use
+their pre-switch inputs. Standard mappings need no repository file. For an
+existing custom or disabled role, preserve its value in
+`.github/factory-label-roles.json` and verify it against the serving factory.
+The profile's read-only check validates the optional declaration. Treat the
+installed rules at the merged default-branch revision, together with any
+valid override there, as the evidence for the later switch.
+[Canon label-role rules](../rules/factory-workflow.md#canon-label-roles)
 
 ## App-author policy opt-in
 

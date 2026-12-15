@@ -28,6 +28,8 @@ behind each overlap edge, or "None (readiness still required)".
 ## Hosted tracker
 
 Before publishing, read the installed comment rules' Disclaimers section.
+Use [Posting](../writing-for-agents/POSTING.md) for ordinary publication notices, questions
+and stops; the ticket bodies remain their contracts.
 Publish one issue per ticket in its responsible repository, blockers first so
 edges reference real identifiers. Link every ticket to the one specification
 parent and its blockers using native sub-issue and blocking relationships.

@@ -899,16 +899,14 @@ async function setupIntegration(request) {
       );
       return;
     }
-    const parsed = mutation;
-    if (parsed.error || !Number.isInteger(parsed.value?.id)) {
+    if (!Number.isInteger(mutation.value?.id)) {
       result(
         "blocked",
         `${operationName} is incomplete for ${inferred.identity}; the required-check ruleset mutation returned an invalid response. ${effectSummary(effects)} ${policyPlan ? remainingWork(pendingEnforcement) : "Inspect remote state and retry."}`,
       );
       return;
     }
-    checkAction.rulesetId = parsed.value.id;
-    managedRulesetId = parsed.value.id;
+    managedRulesetId = mutation.value.id;
     effects.push(
       method === "POST"
         ? "created required-check ruleset"
