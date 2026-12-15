@@ -28,14 +28,16 @@ Route redundancy, failed verification, missing facts and rejection through
 
 ### Code-bound path
 
-1. **Research.** Start the research run with the issue link, its path, [AGENT-BRIEF.md](AGENT-BRIEF.md), [the two checks](SKILL.md#gather-context), and this task: when the claim is confirmed, publish the agent brief through [Publication mode](SKILL.md#publication-mode), with triage notes and
-   the installed comment rules' disclosure, and report any question it could not answer from code or logs instead of guessing at it.
+1. **Research.** Start the research run with the issue link, its path, [AGENT-BRIEF.md](AGENT-BRIEF.md), [the two checks](SKILL.md#gather-context), and this task: when the claim is confirmed, publish the agent brief through [Publication mode](SKILL.md#publication-mode), with contract fields and
+   the installed comment rules' disclosure; publish ordinary notes through
+   [Posting](../writing-for-agents/POSTING.md), and report any question it could not answer from code or logs instead of guessing at it.
 
-2. Review under [REVIEW.md](REVIEW.md), then [accept](ACCEPT.md#accept-a-brief-that-holds).
+2. Run [Accept mode](ACCEPT.md#accept-mode): independently review, publish the
+   exact revision's passing or failing verdict, then accept only a holding revision.
 
 ### Intent-bound path
 
-1. **Fact-finding.** Start the research run with the issue link, its path, [the two checks](SKILL.md#gather-context), and this task: gather the code facts the owner's decision needs (current behavior, constraints, prior decisions in the issue, ADRs, and glossary, and the options with what each would cost), and write no brief yet. Post its findings as a triage notes comment, as `.repo-standards/rules/comments.md#disclaimers` says, when the owner will read them on the issue.
+1. **Fact-finding.** Start the research run with the issue link, its path, [the two checks](SKILL.md#gather-context), and this task: gather the code facts the owner's decision needs (current behavior, constraints, prior decisions in the issue, ADRs, and glossary, and the options with what each would cost), and write no brief yet. Record its findings through [Posting](../writing-for-agents/POSTING.md) when the owner will read them on the issue.
 
 2. **Infer what you can cite.** Answer each intent question the planning rules' inference test lets you answer, and record it as that test says. When you infer every one, have the research run write the brief from the facts and your inferred answers, then go to step 6.
 
@@ -45,19 +47,17 @@ Route redundancy, failed verification, missing facts and rejection through
 
 5. **Check publication** against the planning rules' Publication and amendments section. Inspect bodies, native links and copied decisions. The original intake's revised contract follows [Publication mode](SKILL.md#publication-mode); keep one authoritative contract for the work.
 
-6. **Review and accept** each exact contract independently under [contract review](REVIEW.md) and [Accept a brief that holds](ACCEPT.md#accept-a-brief-that-holds), using the direct specification/ticket shape rather than Agent Brief fields where applicable. Route open questions as [Route questions](#route-questions) says, and return settled questions to the writer for correction. Apply the planning rules' Readiness section and installed parent-readiness rules. For amendments, check the revised specification and delta contracts through this same review process under the planning rules' Publication and amendments amendment rules.
-
-   Before recommending new readiness for a direct contract, read the footprint in the validator's notice for the exact revision. If it reports a refusal, return the named corrections to the writer and withhold the recommendation. An unknown footprint alone needs no correction.
+6. **Review and accept** each exact contract through [Accept mode](ACCEPT.md#accept-mode). After publishing its verdict, [route open questions](#route-questions) and return settled corrections to the writer. Apply the planning rules' Readiness section and installed parent-readiness rules. For amendments, review the revised specification and delta contracts under the planning rules' Publication and amendments section.
 
 ## Route questions
 
 Every question reaches you first, whoever raises it: a research run, a grill, or an agent's issue comment, in any waiting state. Route it as the planning rules' Triage and Owner questions sections say:
 
-- **An answer you can give**, from code, logs, or a reproduction, or under the inference test: post it on the issue as `.repo-standards/rules/comments.md#disclaimers` says.
+- **An answer you can give**, from code, logs, or a reproduction, or under the inference test: record it through [Posting](../writing-for-agents/POSTING.md).
 - **A fact only an outside reporter holds**: ask them with the [reporter template](SKILL.md#reporter-template), and move the issue to `state:reporter`.
 - **An owner-intent question**: move the issue to `state:grill` and route it to its grill session on the [intent-bound path](#intent-bound-path).
 - **Other owner-only questions**: put operational decisions and chores in your decision inbox with your recommendation, and move the issue to `state:owner`.
-- **An agent's question to the owner**, posted as `.repo-standards/rules/comments.md#owner-questions` says: read it first. When you can answer it, answer on the issue, and apply the next state the stop names, as the installed Questions and stops rule says, such as `state:ready` through [Apply and confirm readiness](ACCEPT.md#accept-a-brief-that-holds). Otherwise route it by the question types above.
+- **An agent's question to the owner**, recorded under `.repo-standards/rules/comments.md#owner-questions`: read it first. When you can answer it, record the answer through [Posting](../writing-for-agents/POSTING.md) and apply the next state the stop names, such as `state:ready` through [Apply and confirm readiness](ACCEPT.md#accept-a-brief-that-holds). Otherwise route it by the question types above.
 
 When an answer changes the implementation contract, follow the planning rules' Owner questions section: a separate writer edits it.
 

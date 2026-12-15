@@ -20,12 +20,18 @@ review is configured. Gather missing facts yourself and apply
 
 Follow the planning rules' publication route when the interview's gates are
 complete. Pass dated decisions and quoted words to the publication skills.
+Use [Posting](../writing-for-agents/POSTING.md) for issue-facing decisions, questions and
+stops, linking published contracts and separate revision verdicts.
 Return published links, revisions, native-link responses, inferences and open
 factual verification to the caller for the rules' split and acceptance route.
 For an amendment, pass the revised specification and delta as that section
 requires.
 
 ## Reads
+
+- The `writing-for-agents` skill's `POSTING.md`: ordinary and evidence
+  publication. If missing, use the target's installed comment rules.
+
 
 Paths are relative to each responsible repository root.
 
@@ -35,8 +41,9 @@ Paths are relative to each responsible repository root.
 
 - `CONTRIBUTING.md`: implementation contracts. If missing, use the published
   issue bodies as contracts.
-- The `grilling`, `domain-modeling`, `to-spec` and `to-tickets` skills:
-  interview, domain documents and publication methods.
-  If one is missing, report it and stop that step rather than inventing a substitute.
+- The `grilling` skill runs the interview, the `domain-modeling` skill owns
+  domain documents, the `to-spec` skill publishes the specification, and the
+  `to-tickets` skill publishes its tickets. If a skill is missing, report it
+  and stop that step.
 - The `codebase-design` skill: the design check applied during the interview.
   If missing, report the missing definition and stop that step.

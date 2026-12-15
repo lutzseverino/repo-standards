@@ -1,8 +1,16 @@
 #!/usr/bin/env node
 
 import { readFile } from "node:fs/promises";
+import {
+  metadataEditAnnotation,
+  metadataEditDigest,
+} from "./validate-pr-metadata.mjs";
 import { connect } from "../../vendor/postern/postern.mjs";
-import { actionsValidatorLogin } from "../../vendor/repo-canon/validate-issue-contract.mjs";
+import {
+  actionsValidatorLogin,
+  sourceReadCredentialName,
+  specificationSourceConnections,
+} from "../../vendor/repo-canon/validate-issue-contract.mjs";
 import {
   validate,
   executedAsScript,
@@ -10,6 +18,7 @@ import {
 
 // Only this trusted trigger reads GitHub's event. PR metadata remains the
 // pull_request_target snapshot: no later read or proposed-head code is used.
+/** @param {string} kind @param {NodeJS.ProcessEnv} [environment] @param {{ fetch?: typeof globalThis.fetch, timeoutMs?: number, resolveBoundary?: any }} [options] */
 export async function githubValidation(
   kind,
   environment = process.env,
@@ -19,13 +28,31 @@ export async function githubValidation(
     await readFile(environment.GITHUB_EVENT_PATH, "utf8"),
   );
   if (kind === "pr-metadata") {
-    return validate({
+    const pull = payload.pull_request;
+    const result = await validate({
       kind,
       pullRequest: {
-        title: payload.pull_request?.title,
-        body: payload.pull_request?.body,
+        title: pull?.title,
+        body: pull?.body,
       },
     });
+    if (
+      result === 0 &&
+      environment.GITHUB_EVENT_NAME === "pull_request_target" &&
+      payload.action === "edited" &&
+      payload.changes?.body &&
+      Number.isSafeInteger(pull.number) &&
+      /^[0-9a-f]{40}$/.test(pull.head?.sha ?? "")
+    ) {
+      const digest = metadataEditDigest({
+        number: pull.number,
+        head: pull.head.sha,
+        title: pull.title,
+        body: pull.body,
+      });
+      console.log(`::notice title=${metadataEditAnnotation}::${digest}`);
+    }
+    return result;
   }
   const connectionOptions = {
     credential: environment.GITHUB_TOKEN,
@@ -67,14 +94,21 @@ export async function githubValidation(
       payload,
     });
   }
-  const trackerFor = (path) =>
-    connect(`https://github.com/${path}`, connectionOptions).issueTracker;
+  const actingConnectionFor = (path) =>
+    connect(`https://github.com/${path}`, connectionOptions);
   return validate(
     { kind, event },
     connection,
-    (reference) => trackerFor(reference.repository).issue(reference.number),
+    (reference) =>
+      actingConnectionFor(reference.repository).issueTracker.issue(
+        reference.number,
+      ),
     options.resolveBoundary,
-    trackerFor,
+    specificationSourceConnections(connection, actingConnectionFor, {
+      credential: environment[sourceReadCredentialName],
+      fetch: connectionOptions.fetch,
+      timeoutMs: connectionOptions.timeoutMs,
+    }),
     { validatorLogin: actionsValidatorLogin },
   );
 }

@@ -5,11 +5,9 @@ description: Hand ready tickets to the factory, resolve holds, resume stopped wo
 
 A prompt or brief naming this skill is its invocation.
 
-In the served repository, read its planning rules (contribution guide if absent),
-`CONTRIBUTING.md`, installed `factory-workflow`, `github-repository-configuration`
-and `comments` rules, and `.scriptorium/config.json` before acting.
-Use configured label roles. Read the issue's authoritative contract, comments,
-blockers, and PR and handoff before choosing a path.
+Read `CONTRIBUTING.md`, installed planning (guide fallback), `factory-workflow`,
+`github-repository-configuration` and `comments` rules, and `.scriptorium/config.json`.
+Use configured label roles. Read the contract, comments, blockers and PR handoff.
 
 ## Hand a ready ticket to the factory
 
@@ -29,8 +27,7 @@ blockers, and PR and handoff before choosing a path.
 
 ## Read a hold
 
-Read the factory's run comment and current labels first. Match the reason
-rather than clearing a state label to see what happens:
+Read the run comment and labels; match the reason, never clear a state to probe:
 
 | Observation | Next action |
 | --- | --- |
@@ -40,38 +37,39 @@ rather than clearing a state label to see what happens:
 | Open blockers, capacity or usage drain | Resolve blockers or wait for the host's gate to clear; no label reset bypasses it. |
 | Repository or release hold | Find the labelled open items and use Pause and resume below. |
 | Running or paused | Read the run comment; the factory owns the run and its automatic resumption. |
+| Gates on a ready PR or its issues | Use installed Gates; preserve question stops. |
 | A `state:` stop | Use Resume stopped work below. |
 | Failed | Address the failure the run comment names first, then remove the failed label to request a retry subject to pickup gates. |
 | Skip | Use the directly launched path below; clearing a waiting marker does not request a factory retry. |
 
-If no comment explains a held issue, ask the host operator for its reason; a
-host with no cached valid configuration cannot comment on the issue. Keep
-credentials and secret host material out of tracker records.
+For an unexplained hold, ask the host operator; a host without valid cached
+configuration cannot comment. Keep secrets out of tracker records.
 
 ## Take the skip route
 
-Follow the installed `factory-workflow` rules' **Skipped work** for eligibility,
-grant ownership, live acceptance and merge ownership. Arrange ready, model and
-skip labels through `triage`'s readiness command; rerun it for missing skip/model
-labels on approved readiness. Launch `implement` directly with the contract,
-evidence, decisions, issue link and delivery role. Continue as the orchestrating
-agent through `babysit` from the worker's
+Follow installed `factory-workflow` rules' **Skipped work**. Arrange ready,
+model and skip labels through `triage`'s readiness command; rerun for missing
+skip/model labels on approved readiness. Launch `implement` directly with the
+contract, evidence, decisions, issue and delivery role under that rule.
+Before accepting Delivery handoff or continuing hand delivery, verify configured
+`labels.skip` with `gh pr view <PR> --json labels`. Correct missing skip and
+read back before proceeding. Continue
+`babysit` as orchestrating agent from the worker's
 Delivery handoff (`.repo-standards/rules/comments.md#delivery-records`);
 apply its current-head owner-approval gate when designated.
 
-For an unanswered owner question, retain the skip marker and the question's
-workflow state.
-After resolution and required renewed readiness, resume the worker if no PR
-exists, or continue the existing PR and handoff.
+For an unanswered owner question, keep its workflow state and the skip label.
+After resolution and required renewed readiness, continue an existing PR and
+handoff; otherwise resume the worker.
 
-In the contribution guide's split case, launch the live-acceptance worker through
-this route to record acceptance on its ticket under
+In the guide's split case, launch the live-acceptance worker to record acceptance
+on its ticket under
 `.repo-standards/rules/comments.md#disclaimers` and report back, without a PR.
 
 ## Resume stopped work
 
-Answer the question through the planning rules' owner-question route, posting as
-`.repo-standards/rules/comments.md#disclaimers` says, and meet the installed
+Answer the question through [Posting](../writing-for-agents/POSTING.md) under
+the planning rules' owner-question route, and meet the installed
 Questions and stops rule's conditions for a changed contract. Then apply the
 exact next state the stop names, or close the issue, as that rule says: never
 clear another label for it, and never merge the stopped PR by hand. For skipped work,
@@ -99,6 +97,9 @@ for pickup, merge and exemption semantics.
 <!-- Seam (deferred): Scriptorium configuration reads; consumers: 6; extraction proposed in https://github.com/lutzseverino/repo-canon/issues/967. -->
 
 ## Reads
+
+- The `writing-for-agents` skill's `POSTING.md`: ordinary and evidence
+  publication. If missing, use the target's installed comment rules.
 
 Paths are relative to the repository root.
 

@@ -1,6 +1,6 @@
 # Installed rules
 
-These rules come from https://github.com/lutzseverino/repo-canon v0.33.0, profile factory.
+These rules come from https://github.com/lutzseverino/repo-canon v0.36.0, profile factory.
 Repo Standards installs and verifies them; adopt again to change them.
 Run `repo-standards rules <path>` to print the rules that cover a path.
 
@@ -45,6 +45,7 @@ Run `repo-standards rules <path>` to print the rules that cover a path.
   - `docs/adr/0035-bundle-pre-paint-entry-modules.md`
   - `docs/adr/0036-keep-one-copy-of-installed-exact-content.md`
   - `docs/adr/0037-run-rolling-updates-outside-actions.md`
+  - `docs/adr/0038-record-adoption-accounts.md`
   - `docs/adr/README.md`
   - `docs/development/README.md`
   - `docs/development/architecture.md`

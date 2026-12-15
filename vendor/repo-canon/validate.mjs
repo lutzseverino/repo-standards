@@ -8,6 +8,8 @@ import { connect } from "../postern/postern.mjs";
 import {
   actingLogin,
   runIssueContractValidation,
+  sourceReadCredentialName,
+  specificationSourceConnections,
 } from "./validate-issue-contract.mjs";
 import { validatePullRequestMetadata } from "../../.github/scripts/validate-pr-metadata.mjs";
 
@@ -17,7 +19,7 @@ export async function validate(
   connection,
   resolveIssue,
   resolveBoundary,
-  resolveTracker,
+  sourceConnectionFor,
   {
     credential,
     validatorLogin,
@@ -33,7 +35,7 @@ export async function validate(
       undefined,
       undefined,
       resolveBoundary,
-      resolveTracker,
+      sourceConnectionFor,
       validatorLogin ?? (await actingLogin(connection)),
     );
   if (input.kind === "pr-metadata" && typeof input.pullRequest === "number") {
@@ -108,7 +110,10 @@ async function runCheckCommand(input, connection, credential) {
   await postStatus(connection, head, context, "pending");
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
-      ([name, value]) => name !== "POSTERN_TOKEN" && value !== credential,
+      ([name, value]) =>
+        name !== "POSTERN_TOKEN" &&
+        name !== sourceReadCredentialName &&
+        value !== credential,
     ),
   );
   const result = await new Promise((resolve) => {
@@ -143,6 +148,7 @@ export function executedAsScript(url) {
   return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(url));
 }
 
+/** @param {string[]} [argv] @param {{ credential?: string, fetch?: typeof globalThis.fetch, timeoutMs?: number, resolveBoundary?: any }} [connectionOptions] */
 export async function main(
   argv = process.argv.slice(2),
   connectionOptions = {},
@@ -163,14 +169,25 @@ export async function main(
     (input.kind === "pr-metadata" && typeof input.pullRequest === "number")
       ? connect(input.repository, options)
       : undefined;
-  const trackerFor = (path) =>
-    connect({ ...connection.repository, path }, options).issueTracker;
+  const actingConnectionFor = (path) =>
+    connect({ ...connection.repository, path }, options);
+  const sourceConnectionFor =
+    input.kind === "issue-contract"
+      ? specificationSourceConnections(connection, actingConnectionFor, {
+          credential: process.env[sourceReadCredentialName],
+          fetch: options.fetch,
+          timeoutMs: options.timeoutMs,
+        })
+      : undefined;
   return validate(
     input,
     connection,
-    (reference) => trackerFor(reference.repository).issue(reference.number),
+    (reference) =>
+      actingConnectionFor(reference.repository).issueTracker.issue(
+        reference.number,
+      ),
     connectionOptions.resolveBoundary,
-    trackerFor,
+    sourceConnectionFor,
     { credential: options.credential },
   );
 }
