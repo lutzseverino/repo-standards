@@ -249,7 +249,27 @@ metadata or `.repo-standards`. A symbolic link whose target leaves the copy is
 omitted. The copy is its current directory and
 `projectRoot`, and relative executables resolve from it. The argument vector is
 the same as an operation's, with the script's absolute path in the acquired or
-retained source. The script reads one JSON object on stdin:
+retained source.
+
+The CLI sizes the copy on the scratch filesystem. It rounds content up to
+that filesystem's block size (at least 4 KiB) and budgets another block and an
+inode per entry. The estimated copy must leave 256 MiB and 1,024 reported
+inodes free. The CLI rechecks the reserves after every 64 MiB of estimated
+allocation and before launching the prerequisite or script. Memory-backed and
+overlay filesystems must also have enough available host and process memory
+for the copy. The same memory checks apply when the filesystem type does not
+establish disk backing.
+
+Sizing and copying share a 30-second deadline. Verification after the script
+gets its own 30 seconds. The CLI checks each deadline per entry and before
+success. A filesystem operation already in progress can run past a deadline.
+Unavailable or insufficient capacity, allocation errors, and deadline failures
+return `OBSERVATION_LIMIT` with the phase, reason, and entry and byte counts.
+The CLI removes disposable scratch. Free space, inodes or memory, select a
+scratch filesystem with enough capacity via `TMPDIR`, or retry on a less busy
+host as the diagnostic directs.
+
+The script reads one JSON object on stdin:
 
 ```json
 {

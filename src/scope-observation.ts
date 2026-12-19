@@ -14,13 +14,16 @@ import { homedir } from "node:os";
 import { hash } from "./acquisition.js";
 import { ProductError } from "./errors.js";
 import { git, submoduleTarget } from "./observation.js";
+import { ObservationBudget } from "./observation-budget.js";
 import { foldPath } from "./paths.js";
 import { dictionary } from "./records.js";
 
+const maxPaths = 20_000;
+export const maxObservedFileBytes = 8 * 1024 * 1024;
 const limits = {
-  paths: 20_000,
-  fileBytes: 8 * 1024 * 1024,
-  totalBytes: 64 * 1024 * 1024,
+  paths: maxPaths,
+  fileBytes: maxObservedFileBytes,
+  totalBytes: maxPaths * maxObservedFileBytes,
   depth: 128,
 };
 // The reserved durable product-state directory, excluded from every observation.
@@ -134,28 +137,27 @@ export function readStable(path: string, before: Stats) {
 export function observeScope(
   root: string,
   named: string[] = [],
-  options: { execution?: boolean; directories?: string[] } = {},
+  options: {
+    execution?: boolean;
+    directories?: string[];
+    now?: () => number;
+  } = {},
 ) {
-  for (const path of [...named, ...(options.directories ?? [])])
+  const budget = new ObservationBudget("Discovery observation", options.now);
+  const requested = [...named, ...(options.directories ?? [])];
+  for (const path of requested) {
+    budget.check();
     if (submoduleTarget(root, path))
       throw new ProductError(
         "UNSAFE_TARGET",
         `Scope cannot change .gitmodules or be at, inside, or contain a submodule gitlink: ${path}.`,
       );
-  let bytes = 0;
+  }
   let count = 0;
-  const deadline = Date.now() + 30_000;
   function file(path: string): FileState {
-    if (Date.now() > deadline)
-      throw new ProductError(
-        "OBSERVATION_LIMIT",
-        "Discovery observation exceeded 30 seconds.",
-      );
-    if (++count > limits.paths)
-      throw new ProductError(
-        "OBSERVATION_LIMIT",
-        "Discovery observation exceeds the path limit.",
-      );
+    budget.check();
+    if (++count > limits.paths) budget.fail("PATHS", "exceeds the path limit.");
+    budget.entries++;
     let present = false;
     try {
       const before = lstatSync(path);
@@ -172,15 +174,13 @@ export function observeScope(
           "OBSERVATION_UNSAFE",
           "Discovery encountered a special file.",
         );
-      if (
-        before.size > limits.fileBytes ||
-        (bytes += before.size) > limits.totalBytes
-      )
-        throw new ProductError(
-          "OBSERVATION_LIMIT",
-          "Discovery observation exceeds the byte limit.",
+      if (before.size > limits.fileBytes)
+        budget.fail(
+          "FILE_BYTES",
+          "found a file exceeding the 8 MiB per-file byte limit.",
         );
       const { content, mode } = readStable(path, before);
+      budget.bytes += content.length;
       return {
         type: "file",
         sha256: hash(content),
@@ -188,6 +188,7 @@ export function observeScope(
       };
     } catch (error) {
       if (error instanceof ProductError) throw error;
+      budget.allocation(error);
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
         if (present)
           throw new ProductError(
@@ -202,13 +203,16 @@ export function observeScope(
       );
     }
   }
+  function observedGit(args: string[], input?: string) {
+    const remaining = budget.remaining();
+    try {
+      return git(root, args, input, remaining);
+    } finally {
+      budget.check();
+    }
+  }
   function command(args: string[], absent = false) {
-    const result = git(
-      root,
-      args,
-      undefined,
-      Math.max(1, deadline - Date.now()),
-    );
+    const result = observedGit(args);
     if (result.status !== 0 && !(absent && result.status === 1))
       throw new ProductError(
         "OBSERVATION_READ",
@@ -217,6 +221,7 @@ export function observeScope(
     return result.stdout;
   }
   function names(path: string): string[] {
+    budget.check();
     if (!lstatSync(path).isDirectory())
       throw new ProductError(
         "OBSERVATION_UNSTABLE",
@@ -230,11 +235,10 @@ export function observeScope(
         entry;
         entry = directory.readSync()
       ) {
+        budget.check();
         if (result.length >= limits.paths)
-          throw new ProductError(
-            "OBSERVATION_LIMIT",
-            "Named directory observation exceeds the entry limit.",
-          );
+          budget.fail("ENTRIES", "exceeds the named directory entry limit.");
+        budget.entries++;
         result.push(entry.name);
       }
     } finally {
@@ -283,6 +287,7 @@ export function observeScope(
     .filter((path) => path && included(path));
   const trackedParents = new Set<string>();
   for (const path of tracked) {
+    budget.check();
     let parent = dirname(path);
     while (parent !== ".") {
       trackedParents.add(parent);
@@ -296,11 +301,7 @@ export function observeScope(
   // Git omits untracked special files and empty directories from ls-files.
   // Walk eligible directory entries too, applying Git's own ignore decision.
   while (pending.length) {
-    if (Date.now() > deadline)
-      throw new ProductError(
-        "OBSERVATION_LIMIT",
-        "Discovery observation exceeded 30 seconds.",
-      );
+    budget.check();
     const candidates = pending.flatMap((parent) =>
       names(join(root, parent))
         .filter((name) => !(parent === "." && name === ".git"))
@@ -309,16 +310,11 @@ export function observeScope(
     );
     visited += candidates.length;
     if (visited > limits.paths)
-      throw new ProductError(
-        "OBSERVATION_LIMIT",
-        "Discovery directory observation exceeds the entry limit.",
-      );
+      budget.fail("ENTRIES", "exceeds the directory entry limit.");
     const ignoredResult = candidates.length
-      ? git(
-          root,
+      ? observedGit(
           ["check-ignore", "--no-index", "--stdin", "-z"],
           candidates.join("\0") + "\0",
-          Math.max(1, deadline - Date.now()),
         )
       : undefined;
     if (
@@ -333,8 +329,9 @@ export function observeScope(
     const ignored = new Set(ignoredResult?.stdout.split("\0").filter(Boolean));
     pending = [];
     for (const path of candidates.sort()) {
+      budget.check();
       const required =
-        [...named, ...(options.directories ?? [])].some(
+        requested.some(
           (target) => target === path || target.startsWith(path + "/"),
         ) ||
         options.directories?.some((directory) =>
@@ -363,10 +360,7 @@ export function observeScope(
       }
       if (stat.isDirectory()) {
         if (path.split("/").length > limits.depth)
-          throw new ProductError(
-            "OBSERVATION_LIMIT",
-            "Discovery directory observation exceeds the depth limit.",
-          );
+          budget.fail("DEPTH", "exceeds the directory depth limit.");
         // Gitlinks are eligibility boundaries, never discovery contents.
         if (!known.has(path)) {
           directories.add(path);
@@ -377,15 +371,13 @@ export function observeScope(
   }
   const paths = [...known].sort();
   if (paths.length + named.length > limits.paths)
-    throw new ProductError(
-      "OBSERVATION_LIMIT",
-      "Discovery observation exceeds the path limit.",
-    );
+    budget.fail("PATHS", "exceeds the path limit.");
   const files: Record<string, FileState> = dictionary();
   const boundaries: Record<string, FileState> = dictionary();
   // Execution-phase observations additionally bind the observed root itself.
   if (options.execution) boundaries["."] = file(root);
   function observePath(path: string, eligible: boolean) {
+    budget.check();
     const parts = path.split("/");
     if (
       parts.length > limits.depth ||
@@ -497,9 +489,12 @@ export function observeScope(
     [...directories].sort().map((directory) => [directory, []]),
   );
   for (const path of [...new Set([...paths, ...directories])].sort()) {
+    budget.check();
     if (path !== "." && inventories[dirname(path)])
       inventories[dirname(path)]!.push(path);
   }
+  const evidence = scopeEvidence(files, inventories);
+  budget.check();
   return {
     files,
     inventories,
@@ -508,7 +503,7 @@ export function observeScope(
     settings,
     ignores,
     limits,
-    evidence: scopeEvidence(files, inventories),
+    evidence,
   };
 }
 

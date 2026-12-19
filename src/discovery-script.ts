@@ -4,8 +4,8 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  opendirSync,
   readdirSync,
-  readFileSync,
   readlinkSync,
   rmSync,
   symlinkSync,
@@ -14,17 +14,27 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { hash } from "./acquisition.js";
+import {
+  copyCapacityInterval,
+  discoveryCapacity,
+  type DiscoveryCopyHost,
+} from "./discovery-capacity.js";
 import { ProductError } from "./errors.js";
 import { invoke, probePrerequisite, processError } from "./execution.js";
 import { formats } from "./formats.js";
 import type { Script } from "./model.js";
+import { ObservationBudget } from "./observation-budget.js";
 import { processGroupAlive } from "./run-lock.js";
 import {
   parseScope,
   scopeEntryRejection,
   type ScopeProposal,
 } from "./scope.js";
-import { readStable, type ScopeObservation } from "./scope-observation.js";
+import {
+  maxObservedFileBytes,
+  readStable,
+  type ScopeObservation,
+} from "./scope-observation.js";
 
 type Entry = ScopeProposal["declarations"][number];
 
@@ -42,109 +52,195 @@ function unstable(): never {
   );
 }
 
-// Rereads an observed file as the observation read it, so one replaced since
-// then fails as unstable instead of being followed or blocking.
-function reread(path: string) {
+// Size only regular files within the observer's bound.
+function regularFile(path: string, budget: ObservationBudget) {
   try {
     const before = lstatSync(path);
-    if (before.isFile()) return readStable(path, before).content;
+    if (before.isFile() && before.size <= maxObservedFileBytes) return before;
   } catch (error) {
-    if (error instanceof ProductError) throw error;
+    budget.allocation(error);
   }
   unstable();
 }
 
+function reread(path: string, size: number, budget: ObservationBudget) {
+  const stat = regularFile(path, budget);
+  if (stat.size !== size) unstable();
+  try {
+    return readStable(path, stat);
+  } catch (error) {
+    if (error instanceof ProductError) throw error;
+    budget.allocation(error);
+    unstable();
+  }
+}
+
 // Each entry's change time is recorded once the copy is complete, so a change
 // to anything about it, timestamps included, is seen.
-type Copied = { ctime: bigint } & (
-  | { type: "directory"; mode: number }
+type CopyEntry =
+  | { type: "directory" }
   | { type: "symlink"; target: string }
-  | { type: "file"; size: number; sha256: string; mode: number }
-);
+  | { type: "file"; size: number; sha256: string; executable: boolean };
+type Copied = CopyEntry & { ctime: bigint; mode: number };
 const status = (path: string) => {
   const stat = lstatSync(path, { bigint: true });
   return { stat, ctime: stat.ctimeNs, mode: Number(stat.mode & 0o7777n) };
 };
 
-// Copies the observed files and returns what the copy holds, by path, with
-// the root as ".".
-function copyObserved(root: string, observation: ScopeObservation, to: string) {
-  const copied = new Map<string, Copied>();
+// Size the same entries that will be created. Directories, including any
+// implicit parents, precede their children and each occupies its own inode.
+function copyPlan(
+  root: string,
+  observation: ScopeObservation,
+  to: string,
+  budget: ObservationBudget,
+) {
+  const plan = new Map<string, CopyEntry>();
+  const add = (path: string, entry: CopyEntry) => {
+    plan.set(path, entry);
+    budget.entries++;
+    budget.bytes += entry.type === "file" ? entry.size : 0;
+  };
   const directory = (path: string) => {
-    mkdirSync(join(to, path), { recursive: true });
-    for (let at = path; !copied.has(at); at = dirname(at)) {
-      copied.set(at, { type: "directory", mode: 0, ctime: 0n });
-      if (at === ".") break;
-    }
+    budget.check();
+    if (plan.has(path)) return;
+    if (path !== ".") directory(dirname(path));
+    add(path, { type: "directory" });
   };
   for (const path of [".", ...Object.keys(observation.inventories)])
     directory(path);
   for (const [path, state] of Object.entries(observation.files)) {
+    budget.check();
     const target = join(to, path);
     directory(dirname(path));
     if (state.type === "symlink") {
       const within = relative(to, resolve(dirname(target), state.target));
-      if (within.split(sep)[0] !== ".." && !isAbsolute(within)) {
-        symlinkSync(state.target, target);
-        copied.set(path, { type: "symlink", target: state.target, ctime: 0n });
-      }
+      if (within.split(sep)[0] !== ".." && !isAbsolute(within))
+        add(path, state);
     } else if (state.type === "file") {
-      const bytes = reread(join(root, path));
-      if (hash(bytes) !== state.sha256) unstable();
-      writeFileSync(target, bytes, { mode: state.executable ? 0o755 : 0o644 });
-      copied.set(path, {
-        type: "file",
-        size: bytes.length,
-        sha256: state.sha256,
-        mode: 0,
-        ctime: 0n,
-      });
+      add(path, { ...state, size: regularFile(join(root, path), budget).size });
     }
   }
-  for (const [path, copy] of copied) {
-    const { ctime, mode } = status(join(to, path));
-    if (copy.type !== "symlink") copy.mode = mode;
-    copy.ctime = ctime;
+  return plan;
+}
+
+function copyObserved(
+  root: string,
+  observation: ScopeObservation,
+  work: string,
+  to: string,
+  budget: ObservationBudget,
+  host?: DiscoveryCopyHost,
+) {
+  const capacity = discoveryCapacity(work, budget, host);
+  const plan = copyPlan(root, observation, to, budget);
+  const allocation = (entry: CopyEntry) =>
+    capacity.allocation(
+      entry.type === "file"
+        ? entry.size
+        : entry.type === "symlink"
+          ? Buffer.byteLength(entry.target)
+          : 0,
+    );
+  let remaining = 0n;
+  for (const entry of plan.values()) {
+    budget.check();
+    remaining += allocation(entry);
   }
-  return copied;
+  capacity.verify(remaining, plan.size);
+  budget.check();
+  budget.entries = 0;
+  budget.bytes = 0;
+
+  let sinceCheck = 0n;
+  for (const [path, entry] of plan) {
+    budget.check();
+    const target = join(to, path);
+    if (entry.type === "directory") mkdirSync(target);
+    else if (entry.type === "symlink") symlinkSync(entry.target, target);
+    else {
+      const source = join(root, path);
+      const { content, mode } = reread(source, entry.size, budget);
+      if (
+        hash(content) !== entry.sha256 ||
+        ((mode & 0o111) !== 0) !== entry.executable
+      )
+        unstable();
+      writeFileSync(target, content, {
+        mode: entry.executable ? 0o755 : 0o644,
+      });
+      budget.bytes += content.length;
+    }
+    budget.entries++;
+    const bytes = allocation(entry);
+    remaining -= bytes;
+    sinceCheck += bytes;
+    if (sinceCheck >= copyCapacityInterval) {
+      capacity.verify(remaining, plan.size - budget.entries);
+      sinceCheck %= copyCapacityInterval;
+    }
+  }
+
+  const copied = new Map<string, Copied>();
+  for (const [path, entry] of plan) {
+    budget.check();
+    const { ctime, mode } = status(join(to, path));
+    copied.set(path, { ...entry, ctime, mode });
+  }
+  return {
+    copied,
+    beforeLaunch: () => capacity.verify(0n, 0),
+  };
 }
 
 // Whether the script changed its copy, permissions and timestamps included. The scan stops
 // at the first entry the copy did not hold, so it reads no more than was
 // copied, and an entry it cannot read is a change.
-function changed(to: string, copied: Map<string, Copied>) {
-  let seen = 1;
-  const differs = (directory: string): boolean =>
-    readdirSync(join(to, directory)).some((name) => {
-      const path = directory === "." ? name : `${directory}/${name}`;
-      const copy = copied.get(path);
-      if (!copy) return true;
-      seen++;
-      const { stat, ctime, mode } = status(join(to, path));
-      if (ctime !== copy.ctime) return true;
-      if (copy.type === "directory")
-        return !stat.isDirectory() || mode !== copy.mode || differs(path);
-      if (copy.type === "symlink")
-        return (
-          !stat.isSymbolicLink() || readlinkSync(join(to, path)) !== copy.target
-        );
+function changed(
+  to: string,
+  copied: Map<string, Copied>,
+  budget: ObservationBudget,
+) {
+  function differs(path: string): boolean {
+    budget.check();
+    budget.entries++;
+    const copy = copied.get(path);
+    if (!copy) return true;
+    const { stat, ctime, mode } = status(join(to, path));
+    if (ctime !== copy.ctime || mode !== copy.mode) return true;
+    if (copy.type === "symlink")
       return (
-        !stat.isFile() ||
-        stat.size !== BigInt(copy.size) ||
-        mode !== copy.mode ||
-        hash(readFileSync(join(to, path))) !== copy.sha256
+        !stat.isSymbolicLink() || readlinkSync(join(to, path)) !== copy.target
       );
-    });
+    if (copy.type === "file") {
+      if (!stat.isFile() || stat.size !== BigInt(copy.size)) return true;
+      const { content } = reread(join(to, path), copy.size, budget);
+      budget.bytes += content.length;
+      return hash(content) !== copy.sha256;
+    }
+    if (!stat.isDirectory()) return true;
+    const directory = opendirSync(join(to, path));
+    try {
+      for (
+        let entry = directory.readSync();
+        entry;
+        entry = directory.readSync()
+      )
+        if (differs(path === "." ? entry.name : `${path}/${entry.name}`))
+          return true;
+      return false;
+    } finally {
+      directory.closeSync();
+    }
+  }
   try {
-    const root = copied.get(".") as Copied & { mode: number };
-    const { ctime, mode } = status(to);
-    return (
-      ctime !== root.ctime ||
-      mode !== root.mode ||
-      differs(".") ||
-      seen !== copied.size
-    );
-  } catch {
+    if (differs(".") || budget.entries !== copied.size) return true;
+    budget.check();
+    return false;
+  } catch (error) {
+    if (error instanceof ProductError && error.code === "OBSERVATION_LIMIT")
+      throw error;
+    budget.allocation(error);
     return true;
   }
 }
@@ -215,14 +311,33 @@ export async function draftScope(options: {
   optional: boolean;
   script: Script;
   selection: RecordedSelection;
+  copyHost?: DiscoveryCopyHost;
+  now?: () => number;
 }): Promise<Entry> {
   const { declaration, script, observation } = options;
-  const work = mkdtempSync(join(tmpdir(), "repo-standards-discovery-"));
+  const budget = new ObservationBudget("Discovery copy", options.now);
+  let work: string;
+  try {
+    work = mkdtempSync(join(tmpdir(), "repo-standards-discovery-"));
+  } catch (error) {
+    budget.allocation(error);
+    throw error;
+  }
   // A copy a surviving process may still use is left in place.
   let kept = false;
   try {
     const project = join(work, "project");
-    const copied = copyObserved(options.root, observation, project);
+    const { copied, beforeLaunch } = copyObserved(
+      options.root,
+      observation,
+      work,
+      project,
+      budget,
+      options.copyHost,
+    );
+    budget.check();
+    beforeLaunch();
+    budget.check();
     let group = 0;
     const spawned = (spawnedGroup: number) => {
       group = spawnedGroup;
@@ -262,6 +377,7 @@ export async function draftScope(options: {
         ? {}
         : { accounts: options.selection.accounts }),
     };
+    beforeLaunch();
     const { outcome, stdout, stderr } = await invoke(
       script.run.executable,
       [join(options.sourceRoot, script.run.script), ...script.run.arguments],
@@ -274,7 +390,13 @@ export async function draftScope(options: {
     const output = { stdout, stderr };
     const reason =
       processError(outcome) ??
-      (changed(project, copied) ? "PROJECT_WRITE" : null);
+      (changed(
+        project,
+        copied,
+        new ObservationBudget("Discovery copy verification", options.now),
+      )
+        ? "PROJECT_WRITE"
+        : null);
     if (reason) failed(declaration, reason, output);
     const invalid = (cause: string) =>
       failed(declaration, "PROTOCOL_ERROR", output, cause);
@@ -295,6 +417,9 @@ export async function draftScope(options: {
     const rejection = scopeEntryRejection(options.root, observation, entry!);
     if (rejection) invalid(rejection);
     return entry!;
+  } catch (error) {
+    budget.allocation(error);
+    throw error;
   } finally {
     if (!kept) remove(work);
   }
