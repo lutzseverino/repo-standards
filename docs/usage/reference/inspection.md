@@ -671,9 +671,21 @@ limits below. Inspection verifies that tree separately and reports it as
 Inspection compares observations again before returning. Read failures, unsafe
 state, detected instability, or exceeded limits return a structured error without
 a partial successful report. Each observation is bounded to 20,000 directory
-entries/file observations, 128 directory levels, 8 MiB per file, 64 MiB of file
-reads, and 30 seconds of traversal. Proposals are limited to 2 MiB. There is no
-continuous monitoring or atomic filesystem snapshot guarantee. A proposal is
+entries/file observations, 128 directory levels, and 8 MiB per file.
+`limits.totalBytes` describes the maximum implied by the file-observation and
+per-file limits (167,772,160,000 bytes). Eligible tracked and non-ignored
+content is observed in full, including trees above 64 MiB. The same bounds
+apply when adoption records changes. Supported retained reports can still
+carry the limit from the CLI that recorded them.
+
+The observation deadline is 30 seconds. The CLI checks it while processing
+each entry and before returning success. A filesystem call already in progress
+can run past the deadline. Scripted discovery also checks
+[scratch capacity and separate copy deadlines](script-protocol.md#discovery-scripts).
+An `OBSERVATION_LIMIT` error reports the phase, reason, entries processed and
+file bytes counted. For a deadline failure, retry on a less busy host or faster
+storage. Proposals are limited to 2 MiB. There is no continuous monitoring or
+atomic filesystem snapshot guarantee. A proposal is
 judged against the observation it is inspected with. When a change after
 inspection alters the [inspection identity](#report-and-inspection-identity),
 start rejects the stale identity, and only a new inspection can start.

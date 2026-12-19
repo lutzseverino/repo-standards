@@ -15,9 +15,11 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
+  truncateSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { inc } from "semver";
 import { stringify } from "yaml";
 import { installCli } from "./installed-cli.ts";
@@ -27,6 +29,7 @@ import {
   committedScopeEvidence,
   committedState,
   growCommittedState,
+  rewriteRetainedInput,
 } from "./committed-evidence.ts";
 import {
   commit,
@@ -42,7 +45,7 @@ import { adoptionFixture } from "./adoption-fixture.ts";
 const cli = installCli();
 after(() => cli.close());
 
-const source = stringify({
+const manifest = {
   format: "repo-standards/v2",
   name: "growing-projects",
   description: "Documentation for maintained projects",
@@ -58,16 +61,22 @@ const source = stringify({
     },
   },
   profiles: { work: { description: "Work", declarations: {} } },
-});
+};
+const source = stringify(manifest);
+const sourceFiles = {
+  "guidance.md": "Keep every maintained project README useful.",
+  "discovery.md":
+    "Use project ownership and manifests; explain excluded former projects.",
+  "agents.md": "Pinned instructions\n",
+};
 
-async function fixture(t: TestContext, versions?: string[]) {
-  const f = await adoptionFixture(t, cli, source, {
-    files: {
-      "guidance.md": "Keep every maintained project README useful.",
-      "discovery.md":
-        "Use project ownership and manifests; explain excluded former projects.",
-      "agents.md": "Pinned instructions\n",
-    },
+async function fixture(
+  t: TestContext,
+  versions?: string[],
+  selection = { yaml: source, files: sourceFiles },
+) {
+  const f = await adoptionFixture(t, cli, selection.yaml, {
+    files: selection.files,
     project: { "apps/old/README.md": "# Old project\n" },
     versions,
   });
@@ -919,3 +928,235 @@ test("durable product state over the per-file limit leaves discovery inspectable
   assert.equal(limited.report.errors[0]!.code, "OBSERVATION_LIMIT");
   rmSync(oversizedProjectFile);
 });
+
+const historicalPath = ".repo-standards/inputs/scope-history.json";
+
+test("a retained scope observation with the previous byte limit can roll forward", async (t) => {
+  const f = await fixture(t);
+  const target = "apps/old/README.md";
+  f.proposal(target);
+  const args = [...inspectionArgs, "--scope", f.scopeFile];
+  const inspected = f.run<Inspection>(args);
+  assert.equal(inspected.result.status, 0, inspected.result.stdout);
+  const started = f.run<Run>(startArgs(inspected.report.identity, args));
+  assert.equal(started.report.phase, "contextual", started.result.stdout);
+  assert.equal(f.complete().result.status, 0);
+
+  const history = committedScopeEvidence(f.project.root);
+  const observation = history.discovery!.observation as NonNullable<
+    Inspection["discovery"]
+  >["observation"];
+  observation.limits.totalBytes = 67_108_864;
+  rewriteRetainedInput(f.project.root, historicalPath, history);
+  commit(f.project.root);
+  const retained = f.run<Inspection>(["inspect", "--json"]);
+  assert.equal(retained.result.status, 0, retained.result.stdout);
+  assert.equal(
+    retained.report.historicalScope!.discovery!.observation.limits.totalBytes,
+    67_108_864,
+  );
+  assert.equal(
+    retained.report.discovery!.observation.limits.totalBytes,
+    167_772_160_000,
+  );
+
+  f.remote.addVersion("v1.1.0", source, {
+    "agents.md": "Updated instructions\n",
+  });
+  const rolled = f.run<{ outcome: string }>([
+    "adopt",
+    "--headless",
+    "--standards-version",
+    "v1.1.0",
+    "--json",
+  ]);
+  assert.equal(rolled.result.status, 0, rolled.result.stdout);
+  assert.equal(rolled.report.outcome, "complete");
+  assert.equal(
+    f.run<Status>(["status", "--json"]).report.selection!.standards.version,
+    "v1.1.0",
+  );
+  assert.equal(committedScopeEvidence(f.project.root).format, history.format);
+});
+
+for (const checks of ["runner", "self-reported"] as const) {
+  test(`a tracked tree above 121 MB can be discovered, adopted and updated at ${checks}`, async (t) => {
+    const scripted = checks === "self-reported";
+    const directory = ".github/pr-evidence";
+    const names = Array.from(
+      { length: 17 },
+      (_, index) => `${directory}/${String(index).padStart(2, "0")}.log`,
+    );
+    const last = names.at(-1)!;
+    const bytes = 7 * 1024 * 1024;
+    assert.ok(bytes * names.length >= 121_838_501);
+    const yaml = stringify({
+      ...manifest,
+      defaults: {
+        declarations: {
+          ...manifest.defaults.declarations,
+          docs: {
+            ...manifest.defaults.declarations.docs,
+            ...(scripted
+              ? {
+                  "discovery-script": {
+                    run: {
+                      executable: "node",
+                      script: "draft.mjs",
+                      resources: [],
+                      arguments: [],
+                    },
+                    prerequisite: {
+                      "version-arguments": ["--version"],
+                      version: ">=24",
+                    },
+                    "timeout-seconds": 15,
+                  },
+                }
+              : {}),
+          },
+        },
+      },
+      profiles: {
+        work: {
+          ...manifest.profiles.work,
+          "check-locations": ["runner", "self-reported"],
+        },
+      },
+    });
+    const files = {
+      ...sourceFiles,
+      ...(scripted
+        ? {
+            "draft.mjs": `import assert from "node:assert/strict";
+        import { readdirSync, readFileSync, statSync } from "node:fs";
+        const request = JSON.parse(readFileSync(0, "utf8"));
+        assert.equal(request.checks, "self-reported");
+        const entries = ${JSON.stringify(names)};
+        assert.equal(readdirSync(${JSON.stringify(directory)}).length, entries.length);
+        for (const path of entries) assert.equal(statSync(path).size, ${bytes});
+        for (const path of [".gitignore", "apps/old/README.md", "standards.yaml"])
+          assert.ok(statSync(path).isFile());
+        assert.equal(readFileSync(entries.at(-1)).at(-1), 0);
+        console.log(JSON.stringify({format:"repo-standards/scope/v2", declarations:[{
+          id: "docs", coverage: "Read all tracked evidence.", unresolved: [],
+          candidates: [{path:"apps/old/README.md",decision:"include",reason:"Maintained.",evidence:[entries.at(-1)]}],
+        }]}));`,
+          }
+        : {}),
+    };
+    const f = await fixture(t, undefined, { yaml, files });
+    const { root } = f.project;
+    mkdirSync(join(root, directory), { recursive: true });
+    for (const path of names) {
+      writeFileSync(join(root, path), "");
+      truncateSync(join(root, path), bytes);
+    }
+    commit(root);
+    // Tracked files remain eligible even when they match an ignore rule.
+    writeFileSync(join(root, ".gitignore"), directory + "/\n");
+    commit(root);
+
+    const flags = [...inspectionArgs, "--checks", checks];
+    const request = f.run<Inspection>(flags);
+    assert.equal(request.result.status, 0, request.result.stdout);
+    const discovery = request.report.discovery!;
+    assert.equal(discovery.observation.limits.totalBytes, 167_772_160_000);
+    assert.deepEqual(
+      Object.keys(discovery.observation.files).filter((path) =>
+        path.startsWith(directory),
+      ),
+      names,
+    );
+    if (scripted) {
+      assert.deepEqual(
+        discovery.draft!.declarations[0]!.candidates[0]!.evidence,
+        [last],
+      );
+      // Change only scratch measurements between otherwise identical inspections.
+      const shim = join(f.remote.support.root, "scratch-capacity.mjs");
+      writeFileSync(
+        shim,
+        `import fs from "node:fs";
+      import { syncBuiltinESMExports } from "node:module";
+      const statfs = fs.statfsSync;
+      fs.statfsSync = function (path, ...args) {
+        if (!String(path).includes("repo-standards-discovery-")) return statfs(path, ...args);
+        return { type: 0xef53n, bsize: 8192n, blocks: 1_000_000n,
+          bavail: 999_000n, files: 100_000n, ffree: 99_000n };
+      };
+      syncBuiltinESMExports();`,
+      );
+      const measured = cli.run(flags, root, {
+        ...f.env,
+        NODE_OPTIONS: `${f.env.NODE_OPTIONS} --import=${pathToFileURL(shim).href}`,
+      });
+      assert.equal(measured.status, 0, measured.stdout + measured.stderr);
+      const measuredReport = JSON.parse(measured.stdout) as Inspection;
+      assert.equal(measuredReport.discovery!.identity, discovery.identity);
+      assert.equal(measuredReport.identity, request.report.identity);
+      writeFileSync(f.scopeFile, JSON.stringify(discovery.draft));
+    } else {
+      assert.equal(discovery.draft, undefined);
+      f.proposal("apps/old/README.md");
+    }
+
+    const scoped = [...flags, "--scope", f.scopeFile];
+    const before = f.run<Inspection>(scoped);
+    assert.equal(before.result.status, 0, before.result.stdout);
+    if (scripted) {
+      truncateSync(join(root, last), bytes - 1);
+      const after = f.run<Inspection>(scoped);
+      assert.equal(after.result.status, 0, after.result.stdout);
+      assert.notEqual(after.report.identity, before.report.identity);
+      assert.notEqual(
+        after.report.discovery!.identity,
+        before.report.discovery!.identity,
+      );
+      truncateSync(join(root, last), bytes);
+    }
+
+    const started = f.run<Run>(startArgs(before.report.identity, scoped));
+    assert.equal(started.report.phase, "contextual", started.result.stdout);
+    if (!scripted) {
+      truncateSync(join(root, last), bytes - 1);
+      const refresh = f.run<Run>(["resume", "--json"]);
+      assert.equal(refresh.report.phase, "contextual", refresh.result.stdout);
+      const denied = f.complete();
+      assert.equal(denied.result.status, 1, denied.result.stdout);
+      assert.ok(denied.report);
+      assert.ok(denied.report.reason.includes(last), denied.result.stdout);
+      assert.match(denied.report.reason, /ASSESSMENT_SCOPE/);
+      truncateSync(join(root, last), bytes);
+      assert.equal(f.run<Run>(["resume", "--json"]).report.phase, "contextual");
+    }
+    const completed = f.complete();
+    assert.equal(completed.result.status, 0, completed.result.stdout);
+    commit(root);
+
+    const retained = f.run<Inspection>(["inspect", "--json"]);
+    assert.equal(retained.result.status, 0, retained.result.stdout);
+    assert.equal(retained.report.selection.checks, checks);
+    assert.ok(retained.report.discovery!.observation.files[last]);
+    assert.equal(
+      retained.report.historicalScope!.discovery!.observation.limits.totalBytes,
+      167_772_160_000,
+    );
+
+    f.remote.addVersion("v1.1.0", yaml, {
+      "agents.md": "Updated instructions\n",
+    });
+    const rolled = f.run<{ outcome: string }>([
+      "adopt",
+      "--headless",
+      "--standards-version",
+      "v1.1.0",
+      "--json",
+    ]);
+    assert.equal(rolled.result.status, 0, rolled.result.stdout);
+    assert.equal(rolled.report.outcome, "complete");
+    const updated = f.run<Status>(["status", "--json"]).report;
+    assert.equal(updated.selection!.standards.version, "v1.1.0");
+    assert.equal(updated.selection!.checks, checks);
+  });
+}

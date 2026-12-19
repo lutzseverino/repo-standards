@@ -1365,17 +1365,24 @@ The action never merges, applies remote setup, or supports another forge.
 ## Discovery adoption
 
 [ADR 0003](../adr/0003-use-agent-discovery-with-confirmed-concrete-scope.md)
-records the decision behind discovery, and
-[ADR 0019](../adr/0019-run-declared-discovery-scripts-read-only.md) the
-discovery scripts that draft its proposals.
+records the decision behind discovery.
+[ADR 0019](../adr/0019-run-declared-discovery-scripts-read-only.md) records
+the discovery scripts that draft its proposals, and
+[ADR 0039](../adr/0039-bound-discovery-by-observation-and-copy-resources.md)
+records the bounds for complete observation and scratch copies.
 
 Where a declaration requests discovery, agent-discovered individual file paths
 replace fixed author-supplied contextual scope. When discovery is required,
 inspection runs each declared discovery script in a temporary copy of the
 observed project, with its prerequisite and timeout, and reports its draft
 entry and open questions in `discovery.draft`. A script that fails, times out
-or changes the copy fails inspection with `DISCOVERY_SCRIPT_FAILED`; the
-project is unchanged. The draft authorizes nothing until the agent or adopter
+or changes the copy fails inspection with `DISCOVERY_SCRIPT_FAILED`. Observation,
+copying and copy verification have separate cooperative deadlines. Copying
+checks the scratch filesystem's available blocks and any inode counts it
+reports. For overlay or potentially memory-backed scratch, it also checks
+available host and process memory.
+Resource failures return `OBSERVATION_LIMIT`, with measurements confined to
+the resource checks and diagnostics. The project is unchanged. The draft authorizes nothing until the agent or adopter
 answers its questions and submits it with `--scope`. One complete inspection binds
 source declarations and concrete scope, rationale, exclusions, the full
 eligible project snapshot, named targets and ancestors, and relevant

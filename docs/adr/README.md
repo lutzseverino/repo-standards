@@ -146,3 +146,6 @@ alternatives.
   implementation; the source can declare the command the update notice reports.
 - [Record adoption accounts in the selection](0038-record-adoption-accounts.md):
   adopting repositories patch opaque role-to-login declarations through adoption.
+- [Bound discovery by observation and copy resources](0039-bound-discovery-by-observation-and-copy-resources.md):
+  observes complete eligible trees within per-file, path and time bounds, and
+  checks the scratch resources needed to copy them.
