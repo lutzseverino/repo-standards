@@ -136,6 +136,9 @@ const disk = {
   files: 100_000n,
   ffree: 50_000n,
 };
+const btrfs = { ...disk, type: 0x9123683en };
+const unreportedInodes = { files: 0n, ffree: 0n };
+const diskWithoutInodeCounts = () => ({ ...btrfs, ...unreportedInodes });
 const expectedDraft = {
   id: "docs",
   coverage: "Looked at the observed project.",
@@ -245,21 +248,46 @@ test("copy preflight accounts for destination rounding, every entry and both res
     );
     copy.removed();
     await assert.rejects(
+      copy.run(() => ({
+        ...exact,
+        ...unreportedInodes,
+        bavail: exact.bavail - 1n,
+      })),
+      resourceFailure("Discovery copy", "SCRATCH_BYTES", [5, 4097]),
+    );
+    copy.removed();
+    await assert.rejects(
       copy.run(() => ({ ...exact, ffree: 1028n })),
       resourceFailure("Discovery copy", "SCRATCH_INODES", [5, 4097]),
     );
     copy.removed();
   }
-  for (const filesystem of [
-    () => ({ ...disk, files: 0n, ffree: 0n }),
-    () => {
-      throw new Error("unavailable");
-    },
-  ]) {
+  for (const sample of [1, 2, 4]) {
+    for (const filesystem of [
+      () => ({ ...diskWithoutInodeCounts(), ffree: 1n }),
+      () => ({ ...diskWithoutInodeCounts(), bsize: 0n }),
+      () => {
+        throw new Error("unavailable");
+      },
+    ]) {
+      await assert.rejects(
+        copy.run((current) =>
+          current === sample ? filesystem() : diskWithoutInodeCounts(),
+        ),
+        resourceFailure("Discovery copy", "CAPACITY_UNAVAILABLE"),
+      );
+      assert.equal(copy.samples(), sample);
+      copy.removed();
+    }
+  }
+  for (const sample of [2, 4]) {
     await assert.rejects(
-      copy.run(filesystem),
-      resourceFailure("Discovery copy", "CAPACITY_UNAVAILABLE", [0, 0]),
+      copy.run((current) =>
+        current === sample ? { ...btrfs, ffree: 0n } : diskWithoutInodeCounts(),
+      ),
+      resourceFailure("Discovery copy", "SCRATCH_INODES"),
     );
+    assert.equal(copy.samples(), sample);
     copy.removed();
   }
   assert.equal(statSync(join(root, "docs/data")).size, 4097);
@@ -269,7 +297,7 @@ test("tmpfs and overlay copies each require host and process memory", async (t) 
   const root = project(t);
   const copy = discovery(t, root);
   for (const type of [0x01021994n, 0x794c7630n]) {
-    const filesystem = () => ({ ...disk, type });
+    const filesystem = () => ({ ...disk, ...unreportedInodes, type });
     for (const [key, label] of [
       ["hostMemory", "host"],
       ["processMemory", "process"],
@@ -299,7 +327,7 @@ test("tmpfs and overlay copies each require host and process memory", async (t) 
   }
 });
 
-test("copy rechecks scratch after each 64 MiB and immediately before both launches", async (t) => {
+test("copy uses current inode counts at admission, each 64 MiB and before both launches", async (t) => {
   const root = project(t);
   evidenceTree(root);
   // A second round of allocations crosses the 128 MiB checkpoint.
@@ -308,16 +336,34 @@ test("copy rechecks scratch after each 64 MiB and immediately before both launch
     writeFileSync(join(path, name), "");
     truncateSync(join(path, name), 7 * MiB);
   }
-  const copy = discovery(t, root);
-  for (const [sample, written] of [
-    [3, 70],
-    [4, 133],
-    [5, 133],
-    [6, 133],
+  const copy = discovery(
+    t,
+    root,
+    'assert.equal(statSync(".github/pr-evidence/18.log").size, 7340032);',
+  );
+  assert.deepEqual(await copy.run(diskWithoutInodeCounts), expectedDraft);
+  assert.equal(copy.samples(), 6);
+  copy.removed();
+
+  assert.deepEqual(
+    await copy.run((sample) =>
+      sample % 2 === 0 ? btrfs : diskWithoutInodeCounts(),
+    ),
+    expectedDraft,
+  );
+  assert.equal(copy.samples(), 6);
+  copy.removed();
+
+  for (const [sample, written, ffree] of [
+    [2, 133, 1024n],
+    [3, 70, 1024n],
+    [4, 133, 1024n],
+    [5, 133, 1023n],
+    [6, 133, 1023n],
   ] as const) {
     await assert.rejects(
       copy.run((current) =>
-        current === sample ? { ...disk, ffree: 1023n } : disk,
+        current === sample ? { ...btrfs, ffree } : diskWithoutInodeCounts(),
       ),
       (error) => {
         resourceFailure("Discovery copy", "SCRATCH_INODES")(error);
@@ -355,7 +401,7 @@ test("copy deadlines apply to sizing, writing and the final verification check",
   syncBuiltinESMExports();
   try {
     await assert.rejects(
-      copy.run(undefined, { now }),
+      copy.run(diskWithoutInodeCounts, { now }),
       resourceFailure("Discovery copy", "TIMEOUT", [5, 4]),
     );
     copy.removed();
@@ -377,7 +423,7 @@ test("copy deadlines apply to sizing, writing and the final verification check",
   syncBuiltinESMExports();
   try {
     await assert.rejects(
-      copy.run(undefined, { now }),
+      copy.run(diskWithoutInodeCounts, { now }),
       resourceFailure("Discovery copy", "TIMEOUT", [5, 4]),
     );
     copy.removed();
@@ -389,11 +435,14 @@ test("copy deadlines apply to sizing, writing and the final verification check",
   let calls = 0;
   let expireAt = Infinity;
   const clock = () => (++calls >= expireAt ? 30_000 : 0);
-  assert.deepEqual(await copy.run(undefined, { now: clock }), expectedDraft);
+  assert.deepEqual(
+    await copy.run(diskWithoutInodeCounts, { now: clock }),
+    expectedDraft,
+  );
   expireAt = calls;
   calls = 0;
   await assert.rejects(
-    copy.run(undefined, { now: clock }),
+    copy.run(diskWithoutInodeCounts, { now: clock }),
     resourceFailure("Discovery copy verification", "TIMEOUT", [5, 4]),
   );
   copy.removed();
@@ -419,7 +468,7 @@ test("an allocation error during copy leaves the project and removes partial scr
   syncBuiltinESMExports();
   try {
     await assert.rejects(
-      copy.run(),
+      copy.run(diskWithoutInodeCounts),
       resourceFailure("Discovery copy", "ALLOCATION", [1, 0]),
     );
     copy.removed();

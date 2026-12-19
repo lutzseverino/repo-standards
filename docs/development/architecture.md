@@ -1378,8 +1378,9 @@ observed project, with its prerequisite and timeout, and reports its draft
 entry and open questions in `discovery.draft`. A script that fails, times out
 or changes the copy fails inspection with `DISCOVERY_SCRIPT_FAILED`. Observation,
 copying and copy verification have separate cooperative deadlines. Copying
-checks the scratch filesystem's available blocks and inodes and, for overlay
-or potentially memory-backed scratch, available host and process memory.
+checks the scratch filesystem's available blocks and any inode counts it
+reports. For overlay or potentially memory-backed scratch, it also checks
+available host and process memory.
 Resource failures return `OBSERVATION_LIMIT`, with measurements confined to
 the resource checks and diagnostics. The project is unchanged. The draft authorizes nothing until the agent or adopter
 answers its questions and submits it with `--scope`. One complete inspection binds

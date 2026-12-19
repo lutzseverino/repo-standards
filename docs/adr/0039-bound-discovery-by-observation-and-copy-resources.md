@@ -1,6 +1,6 @@
 # Bound discovery by observation and copy resources
 
-The [owner's 2026-12-19 decision](https://github.com/lutzseverino/repo-standards/issues/570#issuecomment-7867336964)
+The [delegated orchestrator's 2026-12-19 decision](https://github.com/lutzseverino/repo-standards/issues/570#issuecomment-7867336964)
 keeps full eligible-content coverage through inspection, scripted discovery
 and adoption's mutation checks. A tracked evidence tree of 121,838,501 bytes
 could prevent fresh adoption and later rolling updates even though every file
@@ -19,13 +19,21 @@ its deadline before returning control.
 
 Size scratch on the destination filesystem. Round content up to the
 filesystem block size with a 4 KiB minimum and budget one additional block
-and one inode per entry. Reserve 256 MiB and 1,024 reported inodes. Recheck
-after each 64 MiB of estimated allocation and immediately before launching
+per entry. Reserve 256 MiB. When the filesystem reports a positive total inode
+count, budget one inode per remaining entry and reserve 1,024 free inodes.
+Recheck after each 64 MiB of estimated allocation and immediately before launching
 either author process. Memory-backed and overlay copies also require enough
 available host and process memory for their remaining allocation. Use that
 same bound when filesystem readings cannot establish disk backing. Measurements
 are point-in-time checks. Allocation can still fail if another process uses
 the resources or a quota restricts the copy.
+
+At admission and every recheck, zero total and zero free inodes indicate that
+the filesystem supplies no inode counts. Skip the per-entry inode budget and
+inode reserve for that reading. A positive total with zero free means the
+inodes are exhausted. Reject inconsistent counts, including a zero total with
+positive free inodes. Byte, memory, and deadline checks still apply. See the
+[delegated orchestrator's 2026-12-19 clarification](https://github.com/lutzseverino/repo-standards/issues/570#issuecomment-7869485423).
 
 Return `OBSERVATION_LIMIT` with the failed phase, reason, entry and byte
 counts, and recovery guidance when capacity cannot be established, reserves

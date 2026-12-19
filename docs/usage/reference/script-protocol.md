@@ -252,13 +252,22 @@ the same as an operation's, with the script's absolute path in the acquired or
 retained source.
 
 The CLI sizes the copy on the scratch filesystem. It rounds content up to
-that filesystem's block size (at least 4 KiB) and budgets another block and an
-inode per entry. The estimated copy must leave 256 MiB and 1,024 reported
-inodes free. The CLI rechecks the reserves after every 64 MiB of estimated
-allocation and before launching the prerequisite or script. Memory-backed and
-overlay filesystems must also have enough available host and process memory
-for the copy. The same memory checks apply when the filesystem type does not
-establish disk backing.
+that filesystem's block size (at least 4 KiB), budgets another block per
+entry, and requires 256 MiB of free space beyond the estimated copy. The CLI
+rechecks capacity after every 64 MiB of estimated allocation and before
+launching the prerequisite or script. Memory-backed and overlay filesystems
+must also have enough available host and process memory for the copy. The
+same memory checks apply when the filesystem type does not establish disk
+backing. See the [delegated orchestrator's 2026-12-19 policy](https://github.com/lutzseverino/repo-standards/issues/570#issuecomment-7867336964).
+
+At admission and each recheck, a positive total inode count requires one
+free inode per remaining entry and a reserve of 1,024 free inodes. A positive
+total with zero free inodes fails as exhausted capacity. When both counts
+are zero, the filesystem supplies no inode counts, so the CLI skips the inode
+budget and reserve for that reading. Inconsistent counts, including a zero
+total with positive free inodes, fail as unavailable capacity. Byte, memory,
+and deadline checks still apply. See the
+[delegated orchestrator's 2026-12-19 clarification](https://github.com/lutzseverino/repo-standards/issues/570#issuecomment-7869485423).
 
 Sizing and copying share a 30-second deadline. Verification after the script
 gets its own 30 seconds. The CLI checks each deadline per entry and before

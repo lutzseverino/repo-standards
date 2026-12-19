@@ -22,7 +22,7 @@ type ScratchFilesystem = Pick<
   "type" | "bsize" | "bavail" | "blocks" | "files" | "ffree"
 >;
 
-// Seam (deferred): scratch filesystem and memory readings; consumers: 1.
+// Seam (deferred): scratch filesystem and memory readings; consumers: 1; extract at 3.
 export interface DiscoveryCopyHost {
   platform: NodeJS.Platform;
   filesystem: (path: string) => ScratchFilesystem;
@@ -69,7 +69,7 @@ export function discoveryCapacity(
       stat.blocks >= unavailableCount ||
       stat.bavail < 0n ||
       stat.bavail > stat.blocks ||
-      stat.files <= 0n ||
+      stat.files < 0n ||
       stat.files >= unavailableCount ||
       stat.ffree < 0n ||
       stat.ffree > stat.files
@@ -95,7 +95,7 @@ export function discoveryCapacity(
           "SCRATCH_BYTES",
           "needs space for the remaining copy plus 256 MiB free. Free space or change the scratch filesystem, then retry.",
         );
-      if (stat.ffree < BigInt(entries) + inodeReserve)
+      if (stat.files > 0n && stat.ffree < BigInt(entries) + inodeReserve)
         budget.fail(
           "SCRATCH_INODES",
           "needs inodes for the remaining entries plus 1,024 free. Free inodes or change the scratch filesystem, then retry.",
