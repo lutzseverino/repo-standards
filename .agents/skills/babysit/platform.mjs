@@ -25,24 +25,13 @@ export function connectionFor(repository, { fetch } = {}) {
     remote = `https://${selector[1] ?? "github.com"}/${selector[2]}/${selector[3]}`;
   }
   const identity = detectPlatform(remote);
-  let credential;
-  try {
-    credential = execFileSync(
-      "gh",
-      ["auth", "token", "--hostname", "github.com"],
-      { encoding: "utf8", timeout: 15_000, stdio: ["ignore", "pipe", "pipe"] },
-    ).trim();
-  } catch {
-    throw new Error(
-      "Could not read the currently authenticated GitHub CLI credential.",
-    );
-  }
-  if (!credential)
-    throw new Error(
-      "The currently authenticated GitHub CLI credential is empty.",
-    );
   return connect(identity, {
-    credential,
+    credential: () =>
+      execFileSync("gh", ["auth", "token", "--hostname", "github.com"], {
+        encoding: "utf8",
+        timeout: 15_000,
+        stdio: ["ignore", "pipe", "pipe"],
+      }).trim(),
     timeoutMs: requestTimeoutMs,
     ...(fetch ? { fetch } : {}),
   });
@@ -113,7 +102,72 @@ export async function requestData(connection, request) {
   return (await connection.access.request(request)).data;
 }
 
-export async function pullDestination(connection, pull) {
+// Raw access requests retain HTTP 200 GraphQL errors. Budget headers supply a
+// retry time after the envelope identifies the refusal as a rate limit.
+export function graphqlRateLimit(
+  { data, headers = {}, status },
+  message,
+  now = Date.now,
+) {
+  const errors = data?.errors;
+  if (
+    !Array.isArray(errors) ||
+    errors.some(
+      (error) =>
+        typeof error?.message !== "string" ||
+        (error.type !== undefined && typeof error.type !== "string"),
+    )
+  )
+    return undefined;
+  const refusal =
+    errors.find(({ type }) => ["RATE_LIMITED", "RATE_LIMIT"].includes(type)) ??
+    errors.find(
+      ({ type, message }) =>
+        !["NOT_FOUND", "FORBIDDEN", "INSUFFICIENT_SCOPES", "UNAUTHENTICATED"].includes(type) &&
+        /rate limit/i.test(message),
+    );
+  if (!refusal) return undefined;
+
+  const readableTime = (at) => Number.isFinite(at) && Math.abs(at) <= 864e13;
+  const retry = headers["retry-after"]?.trim() ?? "";
+  const date = Date.parse(retry);
+  const after = /^\d+$/.test(retry)
+    ? now() + Number(retry) * 1000
+    : readableTime(date) && new Date(date).toUTCString() === retry
+      ? date
+      : NaN;
+  const reset = headers["x-ratelimit-reset"]?.trim() ?? "";
+  const at = readableTime(after)
+    ? after
+    : headers["x-ratelimit-remaining"] === "0" && /^\d+$/.test(reset)
+      ? Number(reset) * 1000
+      : NaN;
+  return new PlatformError("rateLimited", message, {
+    status,
+    platformMessage: refusal.message,
+    retryAt: readableTime(at) ? new Date(at).toISOString() : undefined,
+  });
+}
+
+// GitHub reports some authorization refusals as HTTP 200 GraphQL errors. The
+// typed refusal lets callers distinguish them from unreadable responses.
+function graphqlRefusal(errors, message) {
+  const refusal = Array.isArray(errors)
+    ? errors.find((error) =>
+        ["FORBIDDEN", "INSUFFICIENT_SCOPES", "UNAUTHENTICATED"].includes(
+          error?.type,
+        ),
+      )
+    : undefined;
+  return refusal
+    ? new PlatformError(
+        refusal.type === "UNAUTHENTICATED" ? "unauthenticated" : "forbidden",
+        `${message}: ${refusal.message}`,
+      )
+    : undefined;
+}
+
+export async function readPullDestination(connection, number) {
   const [owner, name] = connection.repository.path.split("/");
   const response = await requestData(connection, {
     method: "POST",
@@ -121,38 +175,81 @@ export async function pullDestination(connection, pull) {
     body: {
       query: `query BabysitPullDestination($owner: String!, $name: String!, $number: Int!) {
         repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-          headRefOid
+          id headRefOid
           baseRef { name target { __typename oid } }
         } }
       }`,
-      variables: { owner, name, number: pull.number },
+      variables: { owner, name, number },
     },
   });
   const current = response?.data?.repository?.pullRequest;
   const target = current?.baseRef?.target;
   if (
-    response?.errors?.length ||
-    current?.headRefOid !== pull.headCommit ||
-    current?.baseRef?.name !== pull.baseBranch ||
-    target?.__typename !== "Commit"
+    (response?.errors !== undefined &&
+      (!Array.isArray(response.errors) || response.errors.length)) ||
+    typeof current?.id !== "string" ||
+    !current.id ||
+    !/^[a-f0-9]{40}$/i.test(current.headRefOid ?? "") ||
+    typeof current.baseRef?.name !== "string" ||
+    !current.baseRef.name ||
+    target?.__typename !== "Commit" ||
+    !/^[a-f0-9]{40}$/i.test(target.oid ?? "")
   )
-    throw new Error("Could not verify the current PR destination and head.");
-  return { base: target.oid, head: current.headRefOid };
+    throw new Error("Could not verify the current PR destination and head.", {
+      cause: graphqlRefusal(
+        response?.errors,
+        "Could not read the PR destination",
+      ),
+    });
+  return {
+    id: current.id,
+    branch: current.baseRef.name,
+    base: target.oid,
+    head: current.headRefOid,
+  };
+}
+
+export async function pullDestination(connection, pull) {
+  const { id, branch, base, head } = await readPullDestination(
+    connection,
+    pull.number,
+  );
+  if (
+    id !== pull.nodeId ||
+    branch !== pull.baseBranch ||
+    head !== pull.headCommit
+  )
+    throw new Error(
+      `Could not verify the current PR destination and head for PR #${pull.number} ${pull.headBranch} → ${pull.baseBranch}. Expected head ${pull.headCommit}; observed ${head} on destination ${branch}@${base}.`,
+    );
+  return { base, head };
 }
 
 // Paths are named by the caller. An existing snapshot keeps later reads at the
 // same immutable revision, including the merge guard's final configuration read.
-export async function pinnedFiles(connection, paths, snapshot) {
+export async function pinnedFiles(connection, paths, snapshot, now = Date.now) {
   const repository = connection.repository.path;
   const [owner, name] = repository.split("/");
   const query = async (source, variables = {}) => {
-    const response = await requestData(connection, {
+    const raw = await connection.access.request({
       method: "POST",
       path: "/graphql",
       body: { query: source, variables: { owner, name, ...variables } },
     });
-    if (response?.errors?.length || !response?.data?.repository)
-      throw new Error(`Could not read pinned files for ${repository}.`);
+    const response = raw.data;
+    const errors = response?.errors;
+    if (
+      (errors !== undefined && (!Array.isArray(errors) || errors.length)) ||
+      !response?.data?.repository
+    ) {
+      const message = `Could not read pinned files for ${repository}.`;
+      throw (
+        graphqlRateLimit(raw, message, now) ??
+        new Error(message, {
+          cause: graphqlRefusal(errors, "Could not read pinned files"),
+        })
+      );
+    }
     return response.data.repository;
   };
   if (!snapshot) {
@@ -226,6 +323,72 @@ export async function pinnedFiles(connection, paths, snapshot) {
   }
 }
 
+// Transition evidence only. Callers must supply the destination's trusted
+// commit pin. A complete Git tree can prove absence without reading a blob.
+export async function legacyFactoryInputPresent(
+  connection,
+  { revision, evidence },
+) {
+  const isOid = (value) =>
+    typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
+  const getGit = (path) =>
+    requestData(connection, {
+      path: `/repos/${connection.repository.path}/git/${path}`,
+    });
+  const fail = (message) => {
+    throw new Error(`${evidence}: ${message}`);
+  };
+  if (!isOid(revision)) fail("Could not verify the pinned commit ID.");
+  const commit = await getGit(`commits/${revision}`);
+  if (commit?.sha !== revision || !isOid(commit.tree?.sha))
+    fail("Could not read the pinned commit and its tree.");
+
+  const entries = async (sha) => {
+    const tree = await getGit(`trees/${sha}`);
+    if (
+      tree?.sha !== sha ||
+      tree.truncated !== false ||
+      !Array.isArray(tree.tree)
+    )
+      fail(`Could not read complete tree ${sha}.`);
+    const byName = new Map();
+    const types = {
+      "040000": "tree",
+      100644: "blob",
+      100755: "blob",
+      120000: "blob",
+      160000: "commit",
+    };
+    for (const entry of tree.tree) {
+      const name = entry?.path;
+      if (
+        typeof name !== "string" ||
+        !name ||
+        /[/\0]/.test(name) ||
+        name === "." ||
+        name === ".." ||
+        !isOid(entry.sha) ||
+        typeof entry.mode !== "string" ||
+        !Object.hasOwn(types, entry.mode) ||
+        types[entry.mode] !== entry.type ||
+        byName.has(name)
+      )
+        fail(`Could not verify a tree entry in ${sha}.`);
+      byName.set(name, entry);
+    }
+    return byName;
+  };
+  const directory = (await entries(commit.tree.sha)).get(".scriptorium");
+  if (!directory) return false;
+  if (directory.type !== "tree")
+    fail("Expected .scriptorium to be a directory.");
+  const configuration = (await entries(directory.sha)).get("config.json");
+  if (!configuration) return false;
+  if (!["100644", "100755"].includes(configuration.mode))
+    fail("Expected .scriptorium/config.json to be a regular file.");
+  return true;
+}
+
 export async function pages(connection, path) {
   return (await connection.access.requestPages({ path })).map(
     (page) => page.data,
@@ -261,11 +424,20 @@ export async function checkRollup(connection, head) {
         variables: { owner, name, head, after },
       },
     });
-    if (data?.errors?.length)
+    if (
+      data?.errors !== undefined &&
+      (!Array.isArray(data.errors) || data.errors.length)
+    ) {
+      const refusal = graphqlRefusal(
+        data.errors,
+        "Could not read pull request checks",
+      );
+      if (refusal) throw refusal;
       throw new PlatformError(
         "invalidResponse",
         "Could not read pull request checks.",
       );
+    }
     const rollup = data?.data?.repository?.object?.statusCheckRollup;
     if (rollup === null && after === null) return [];
     const page = rollup?.contexts;
@@ -496,14 +668,25 @@ export async function readyForReviewTime(connection, number) {
 // Whether GitHub recorded the push of the pull request's head, with its time
 // for the reviewer: the recorded time, else the committer date, never before
 // opening.
-export const pushTime = async (pull, connection) => {
+export const pushTime = async (
+  pull,
+  connection,
+  { stopOnRefusal = false } = {},
+) => {
   const head = pull.headCommit;
   const path = `/repos/${connection.repository.path}`;
   const activity = pushActivity(
     await pages(
       connection,
       `${path}/activity?ref=${encodeURIComponent(`refs/heads/${pull.headBranch}`)}&per_page=100`,
-    ).catch(() => []),
+    ).catch((error) => {
+      if (
+        stopOnRefusal &&
+        ["forbidden", "unauthenticated"].includes(error.reason)
+      )
+        throw error;
+      return [];
+    }),
   );
   const recorded = activity.find((entry) => entry.after === head);
   const pushedAt =

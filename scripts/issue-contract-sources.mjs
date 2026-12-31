@@ -47,20 +47,24 @@ export function sourceSelection(snapshot, briefs, revisionOf) {
     record: next,
     error: reason,
   });
+  const unavailable = (reason, next = record) => ({
+    ...held(reason, next),
+    missingEvidence: reason,
+  });
   if (
     facts.mode !== "body" ||
     !facts.trusted ||
     !validReceipt(receipt, snapshot.repository) ||
     !facts.cutoff
   )
-    return held(
+    return unavailable(
       "Trusted complete cutoff receipt unavailable; restore the repository's recorded cutoff before reviewing this issue.",
     );
   const identity = String(
     snapshot.issue.node_id ?? snapshot.issue.nodeId ?? snapshot.issue.id,
   );
   if (!record || record.issue !== identity || record.cutoff !== facts.cutoff)
-    return held(
+    return unavailable(
       "Durable issue source record unavailable; recover it or capture original intake before migrating. Reopened issues absent at cutoff must migrate.",
     );
   const bodyBrief = snapshot.bodyBrief;
@@ -115,12 +119,12 @@ export function sourceSelection(snapshot, briefs, revisionOf) {
         next,
       );
     if (!snapshot.bodyRevision?.editId)
-      return held(
+      return unavailable(
         "Exact body edit identity is unavailable; restore authenticated source history.",
         next,
       );
     if (typeof next.intake?.original !== "string")
-      return held(
+      return unavailable(
         "Original intake is unavailable or ambiguous; recover authenticated intake before migration.",
         next,
       );
@@ -198,24 +202,15 @@ export function originalMatches(body, intake) {
   );
 }
 
-export function markedRun(markdown, marker) {
-  const lines = (markdown ?? "")
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .filter((line) => line.includes(`<!-- ${marker}`));
-  if (lines.length !== 1) return null;
-  const prefix = `<!-- ${marker} `;
-  if (!lines[0].startsWith(prefix) || !lines[0].endsWith(" -->")) return null;
-  try {
-    const value = JSON.parse(lines[0].slice(prefix.length, -4));
-    return typeof value?.run === "string" &&
-      value.run.trim() === value.run &&
-      value.run
-      ? value.run
-      : null;
-  } catch {
-    return null;
-  }
+// Canon writer provenance uses the published two-field run payload.
+export function canonWriterRun(markdown) {
+  const value = attestationPayload(markdown, "repo-canon:run");
+  return value?.format === "repo-canon/run/v1" &&
+    Object.keys(value).length === 2 &&
+    typeof value.run === "string" &&
+    value.run.trim()
+    ? value.run
+    : null;
 }
 
 // The one attestation reader: the JSON object on the single line of
@@ -322,6 +317,8 @@ export function verifyReviewAttestation(markdown, facts) {
     return `It names another repository, not ${facts.repository}.`;
   if (payload.issue !== facts.issue)
     return "It names another issue than this one.";
+  if (typeof payload.run !== "string" || !payload.run.trim())
+    return "It does not name a run.";
   if (payload.run !== facts.run)
     return `It names run ${JSON.stringify(payload.run)}, not ${facts.run}.`;
   if (payload.revision !== facts.revision)
@@ -361,7 +358,6 @@ export function bodyTriageAssociation(snapshot, contract) {
     !same(edit, proof.attestation.edit) ||
     digest(comment.body) !== proof.attestation.revision ||
     !isFactoryTriageAuthor((comment.user ?? comment.author)?.login, config) ||
-    markedRun(comment.body, config.marker) !== payload.run ||
     !intake ||
     !same(payload.intake, {
       author: intake.author,

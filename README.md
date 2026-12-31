@@ -54,8 +54,8 @@ other things Git can't merge stay as you have them. Commit
 
 ### Moving from version 13 or earlier
 
-Run the same `update`. It reads the old records, updates, deletes
-`.repo-standards/` and lists your files that still mention it. The set needs a
+Run the same `update`. It reads the old records, updates your files, removes
+the old directory and lists any files that still mention it. The set needs a
 release with a `standards.json`.
 [Version 13](https://github.com/lutzseverino/repo-standards/tree/v13.0.0) keeps
 working for repositories that stay on it.

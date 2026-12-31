@@ -26,10 +26,12 @@ turned out to be plain files, so Git does nearly everything now: it fetches the
 set, merges edits, shows the changes and undoes them. Before adding something,
 check whether Git or the set's own files can do it.
 
-- Never lose an edit silently. Refuse before the first write, or keep the file
-  and say so.
-- Work with any Git address. Nothing may depend on GitHub or npm.
-- The part that moves a repository from version 13 can go once nobody needs it.
+Never lose an edit silently. Refuse before the first write, or keep the file
+and say so.
+
+Work with any Git address. Nothing may depend on GitHub or npm.
+
+The part that moves a repository from version 13 can go once nobody needs it.
 
 ## Release
 

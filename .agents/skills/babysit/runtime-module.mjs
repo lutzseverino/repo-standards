@@ -9,8 +9,13 @@ const canonicalRoot = resolve(import.meta.dirname, "..", "..", "..");
 function canonicalModulesMatch() {
   try {
     return Object.entries(moduleDigests).every(([path, digest]) => {
-      const contents = readFileSync(join(canonicalRoot, path));
-      return createHash("sha256").update(contents).digest("hex") === digest;
+      // Latin-1 preserves every byte while normalizing Git's CRLF conversion.
+      const contents = readFileSync(join(canonicalRoot, path), "latin1");
+      return (
+        createHash("sha256")
+          .update(contents.replaceAll("\r\n", "\n"), "latin1")
+          .digest("hex") === digest
+      );
     });
   } catch {
     return false;
@@ -21,7 +26,6 @@ function canonicalModulesMatch() {
 const adopted = canonicalModulesMatch();
 
 export function runtimeModule(path) {
-  return adopted
-    ? pathToFileURL(join(canonicalRoot, path)).href
-    : new URL(`./runtime/${path.replace(/(?<=\.)js$/, "mjs")}`, import.meta.url).href;
+  if (adopted) return pathToFileURL(join(canonicalRoot, path)).href;
+  throw new Error("Install the complete, matching Repo Canon runtime.");
 }

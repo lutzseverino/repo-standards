@@ -3,7 +3,6 @@
 .claude/
 .github/ISSUE_TEMPLATE/
 .github/scripts/
-.repo-standards/
 operations/
 scripts/
 vendor/
