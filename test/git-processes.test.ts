@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -12,7 +13,11 @@ import { join } from "node:path";
 import { after, test, type TestContext } from "node:test";
 import type { Inspection } from "./json-reports.ts";
 import { fixture, source } from "./adopt-fixture.ts";
-import { installCli, sourceFixture } from "./installed-cli.ts";
+import {
+  directoryFixture,
+  installCli,
+  sourceFixture,
+} from "./installed-cli.ts";
 import {
   commit,
   git,
@@ -168,6 +173,46 @@ test("a source larger than one object batch keeps every file's bytes, fresh and 
   const fresh = inspect();
   assert.equal(inspect().identity, fresh.identity);
   assert.match(JSON.stringify(fresh), /\+Last/);
+});
+
+test("a commit's files are read whole from repositories of either object format", async (t) => {
+  const modulePath = "../dist/observation.js";
+  const { committedFiles } = (await import(
+    modulePath
+  )) as typeof import("../src/observation.ts");
+  for (const format of ["sha1", "sha256"]) {
+    const project = directoryFixture("repo-standards-objects-");
+    t.after(() => project.close());
+    const root = project.root;
+    git(root, "init", "--quiet", `--object-format=${format}`);
+    mkdirSync(join(root, "kept/nested"), { recursive: true });
+    writeFileSync(join(root, "kept/a.md"), "First\nfile\n");
+    writeFileSync(join(root, "kept/empty"), "");
+    writeFileSync(join(root, "kept/nested/run.bin"), Buffer.from([0, 255, 10]));
+    chmodSync(join(root, "kept/nested/run.bin"), 0o755);
+    symlinkSync("a.md", join(root, "kept/link"));
+    writeFileSync(join(root, "other.md"), "Other\n");
+    commit(root);
+    const read = (paths: string[]) =>
+      [...committedFiles(root, "HEAD", paths)].map(([path, value]) =>
+        value.type === "file"
+          ? [path, value.executable, value.encoding, value.content]
+          : [path, value.type],
+      );
+    const kept = [
+      ["kept/a.md", false, "utf8", "First\nfile\n"],
+      ["kept/empty", false, "utf8", ""],
+      ["kept/link", "unsafe"],
+      ["kept/nested/run.bin", true, "base64", "AP8K"],
+    ];
+    assert.deepEqual(read(["kept"]), kept, format);
+    assert.deepEqual(
+      read(["kept", "other.md", "missing"]),
+      [...kept, ["other.md", false, "utf8", "Other\n"]],
+      format,
+    );
+    assert.deepEqual(read([]), [], format);
+  }
 });
 
 const observerPath = "../dist/scope-observation.js";

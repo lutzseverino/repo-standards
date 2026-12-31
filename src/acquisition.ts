@@ -470,7 +470,7 @@ function objectId(type: string, bytes: Buffer) {
 // Reads many objects through a few Git processes instead of one for each, with
 // the caller's `git cat-file <option>`. Yields the bytes Git gives each
 // requested object, in order, or undefined where Git has no such object of that
-// type.
+// type. A project's object names are longer in a SHA-256 repository.
 const objectBatchBytes = 64 * 1024 * 1024;
 export function* gitObjects(
   catFile: (option: string, names: Buffer) => Buffer,
@@ -484,7 +484,7 @@ export function* gitObjects(
     .toString("latin1")
     .trimEnd()
     .split("\n")
-    .map((line) => /^[a-f0-9]{40} (\w+) (\d+)$/.exec(line));
+    .map((line) => /^[a-f0-9]+ (\w+) (\d+)$/.exec(line));
   let start = 0;
   while (start < shas.length) {
     let end = start;
@@ -502,7 +502,7 @@ export function* gitObjects(
       const newline = output.indexOf(10, offset);
       const header =
         newline < 0 ? "" : output.toString("latin1", offset, newline);
-      const match = /^([a-f0-9]{40}) (\w+) (\d+)$/.exec(header);
+      const match = /^([a-f0-9]+) (\w+) (\d+)$/.exec(header);
       offset = newline < 0 ? output.length : newline + 1;
       if (!match) {
         yield [sha, undefined];
