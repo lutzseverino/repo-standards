@@ -56,7 +56,9 @@ const id = (file) => file && `${file.kind} ${sum(file.body)}`;
 const temporary = [];
 /** A commit of a source, checked out in a temporary folder. */
 function fetch(source, commit) {
-  const folder = fs.mkdtempSync(join(tmpdir(), "repo-standards-"));
+  const folder = fs.mkdtempSync(
+    join(fs.realpathSync(tmpdir()), "repo-standards-"),
+  );
   temporary.push(folder);
   git(["init", "-q", folder]);
   git(["-C", folder, "fetch", "-q", "--depth=1", "--", source, commit]);

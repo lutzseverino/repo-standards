@@ -298,8 +298,9 @@ test("runs from standard input, prints the set's notes and leaves nothing behind
     "v1.1.0",
     manifest({ basic: { files: ["GUIDE.md"] } }, { notes: "Read this." }),
   );
-  const temporary = join(root, "tmp");
-  fs.mkdirSync(temporary);
+  const temporary = join(root, "tmp"); // behind a link, as on macOS
+  fs.mkdirSync(join(root, "real"));
+  fs.symlinkSync("real", temporary);
   const { status, stdout } = spawnSync(
     process.execPath,
     ["-", "update", "../set"],
