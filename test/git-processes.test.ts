@@ -212,6 +212,15 @@ test("a commit's files are read whole from repositories of either object format"
       format,
     );
     assert.deepEqual(read([]), [], format);
+    // More path bytes than a system accepts as one command's arguments.
+    const absent = Array.from(
+      { length: 9_000 },
+      (_, index) => `absent/${String(index).padStart(240, "0")}`,
+    );
+    assert.deepEqual(read(["kept", ...absent, "other.md"]), [
+      ...kept,
+      ["other.md", false, "utf8", "Other\n"],
+    ]);
   }
 });
 

@@ -209,6 +209,8 @@ export function gitPath(root: string, name: string, timeout?: number) {
   return path;
 }
 
+const pathArgumentBytes = 128 * 1024;
+
 // The files a commit holds at or under the given paths, by project path, as Git
 // stores them: each regular file's bytes and executable mode, read without
 // filters, and any other entry, such as a link, as unsafe.
@@ -218,16 +220,37 @@ export function committedFiles(
   paths: string[],
 ): Map<string, Observation> {
   const files = new Map<string, Observation>();
-  // Without a path, Git would list the whole commit.
-  if (!paths.length) return files;
-  const listed = git(project, ["ls-tree", "-r", "-z", commit, "--", ...paths]);
-  if (listed.status !== 0)
-    throw new ProductError(
+  const unreadable = () =>
+    new ProductError(
       "PROJECT_READ",
-      `Cannot read ${paths.join(", ")} in commit ${commit}.`,
+      `Cannot read ${paths.length === 1 ? paths[0] : `${paths.length} paths`} in commit ${commit}.`,
     );
+  // Git takes the paths as arguments, whose total size the system limits.
+  const queries: string[][] = [];
+  let bytes = Infinity;
+  for (const path of paths) {
+    const size = Buffer.byteLength(path) + 1;
+    if (bytes + size > pathArgumentBytes) {
+      queries.push([]);
+      bytes = 0;
+    }
+    queries.at(-1)!.push(path);
+    bytes += size;
+  }
+  const entries = queries.flatMap((query) => {
+    const listed = git(project, [
+      "ls-tree",
+      "-r",
+      "-z",
+      commit,
+      "--",
+      ...query,
+    ]);
+    if (listed.status !== 0) throw unreadable();
+    return listed.stdout.split("\0").filter(Boolean);
+  });
   const blobs: { path: string; object: string; executable: boolean }[] = [];
-  for (const entry of listed.stdout.split("\0").filter(Boolean)) {
+  for (const entry of entries) {
     const [mode, type, object] = entry.slice(0, entry.indexOf("\t")).split(" ");
     const path = entry.slice(entry.indexOf("\t") + 1);
     // Every path keeps Git's order, whether or not its bytes are read.
@@ -246,11 +269,7 @@ export function committedFiles(
           maxBuffer: 512 * 1024 * 1024,
         },
       );
-      if (result.error || result.status !== 0)
-        throw new ProductError(
-          "PROJECT_READ",
-          `Cannot read ${paths.join(", ")} in commit ${commit}.`,
-        );
+      if (result.error || result.status !== 0) throw unreadable();
       return result.stdout;
     },
     "blob",
