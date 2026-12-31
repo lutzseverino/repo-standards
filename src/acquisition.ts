@@ -467,34 +467,19 @@ function objectId(type: string, bytes: Buffer) {
     .digest("hex");
 }
 
-// Reads many objects through a few Git processes instead of one for each.
-// Yields the bytes Git gives each requested object, in order, or undefined
-// where Git has no such object of that type. The caller verifies the bytes.
+// Reads many objects through a few Git processes instead of one for each, with
+// the caller's `git cat-file <option>`. Yields the bytes Git gives each
+// requested object, in order, or undefined where Git has no such object of that
+// type.
 const objectBatchBytes = 64 * 1024 * 1024;
-function* gitObjects(
-  directory: string,
+export function* gitObjects(
+  catFile: (option: string, names: Buffer) => Buffer,
   type: string,
   shas: string[],
 ): Generator<[sha: string, bytes: Buffer | undefined]> {
   if (!shas.length) return;
-  const read = (option: string, names: string[]) => {
-    try {
-      return git(
-        directory,
-        ["cat-file", option],
-        true,
-        Buffer.from(names.join("\n") + "\n"),
-      ) as Buffer;
-    } catch (error) {
-      // Git stops at an object it finds damaged.
-      if (error instanceof ProductError && error.code === "SOURCE_UNAVAILABLE")
-        throw new ProductError(
-          "SOURCE_INTEGRITY",
-          "Git cannot read the identified objects of the source.",
-        );
-      throw error;
-    }
-  };
+  const read = (option: string, names: string[]) =>
+    catFile(option, Buffer.from(names.join("\n") + "\n"));
   const sizes = read("--batch-check", shas)
     .toString("latin1")
     .trimEnd()
@@ -530,9 +515,33 @@ function* gitObjects(
   }
 }
 
+// The objects of a source snapshot. The caller verifies their bytes.
+function sourceObjects(directory: string, type: string, shas: string[]) {
+  return gitObjects(
+    (option, names) => {
+      try {
+        return git(directory, ["cat-file", option], true, names) as Buffer;
+      } catch (error) {
+        // Git stops at an object it finds damaged.
+        if (
+          error instanceof ProductError &&
+          error.code === "SOURCE_UNAVAILABLE"
+        )
+          throw new ProductError(
+            "SOURCE_INTEGRITY",
+            "Git cannot read the identified objects of the source.",
+          );
+        throw error;
+      }
+    },
+    type,
+    shas,
+  );
+}
+
 // Git objects' bytes, only once they hash to their identities.
 function verifiedObjects(directory: string, type: string, shas: string[]) {
-  return [...gitObjects(directory, type, shas)].map(([sha, bytes]) => {
+  return [...sourceObjects(directory, type, shas)].map(([sha, bytes]) => {
     if (!bytes || objectId(type, bytes) !== sha)
       throw new ProductError(
         "SOURCE_INTEGRITY",
@@ -687,7 +696,7 @@ function sourceListing(listing: unknown[]) {
 function extract(objects: string, entries: GitTreeEntry[], root: string) {
   const symlinks = new Set<string>();
   const blobs = entries.filter(({ type }) => type !== "tree");
-  const read = gitObjects(
+  const read = sourceObjects(
     objects,
     "blob",
     blobs.map(({ sha }) => sha),

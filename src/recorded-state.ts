@@ -253,7 +253,7 @@ function decode(lock: Observation, observed: Observation) {
 interface ProductFiles {
   observe(path: string): { value: Observation; safe: boolean };
   inventory(path: string): string[];
-  target(path: string): Observation;
+  targets(paths: string[]): Observation[];
 }
 
 function workingTree(root: string): ProductFiles {
@@ -264,11 +264,12 @@ function workingTree(root: string): ProductFiles {
       return { value, safe: blockers.length === 0 };
     },
     inventory: (path) => inventory(root, path),
-    target(path) {
-      const blockers: Blocker[] = [];
-      const value = targetObservation(root, path, blockers);
-      return blockers.length ? { type: "unsafe" } : value;
-    },
+    targets: (paths) =>
+      paths.map((path) => {
+        const blockers: Blocker[] = [];
+        const value = targetObservation(root, path, blockers);
+        return blockers.length ? { type: "unsafe" } : value;
+      }),
   };
 }
 
@@ -302,7 +303,7 @@ function committedTree(
 
 // A commit's files, read as Git stores them.
 function commitFiles(root: string, commit: string): ProductFiles {
-  const files = committedFiles(root, commit, ".repo-standards");
+  const files = committedFiles(root, commit, [".repo-standards"]);
   return {
     observe(path) {
       const value = files.get(path) ?? { type: "missing" };
@@ -313,7 +314,10 @@ function commitFiles(root: string, commit: string): ProductFiles {
         .filter((name) => name.startsWith(path + "/"))
         .map((name) => name.slice(path.length + 1))
         .sort(),
-    target: (path) => committedTree(committedFiles(root, commit, path), path),
+    targets(paths) {
+      const committed = committedFiles(root, commit, paths);
+      return paths.map((path) => committedTree(committed, path));
+    },
   };
 }
 
@@ -639,7 +643,7 @@ function readFrom(
           declarations: resolved.declarations,
           baselines: decoded.state.baselines,
           skills: decoded.state.skills,
-          target: (path) => product.target(path),
+          targets: (paths) => product.targets(paths),
         },
         observations,
       );

@@ -17,6 +17,10 @@ import {
   commit,
   git,
   inspectionArgs,
+  manifest,
+  operation,
+  startArgs,
+  versionArgs,
   writeInfoExclude,
 } from "./remote-fixture.ts";
 
@@ -47,40 +51,99 @@ function countedGit(directory: string, env: NodeJS.ProcessEnv) {
   };
 }
 
-async function adoptionProcesses(t: TestContext, files: number) {
+// The Git processes of each step of an adoption, an update that a check stops,
+// and the start that replaces the abandoned update.
+async function stepProcesses(t: TestContext, files: number) {
   const names = Array.from({ length: files }, (_, index) => `file-${index}.md`);
-  const f = await fixture(
-    t,
-    cli,
-    Object.fromEntries(
+  const declarations = {
+    ...Object.fromEntries(
       names.map((name, index) => [
         `declaration-${index}`,
-        { kind: "file", target: `docs/${name}`, exact: `content/${name}` },
+        {
+          kind: "file",
+          target: `docs/${name}`,
+          exact: `content/${name}`,
+          rules: `rules/${name}`,
+        },
       ]),
     ),
-    {
-      files: Object.fromEntries(
-        names.map((name) => [`content/${name}`, `Content of ${name}\n`]),
-      ),
-      project: { "README.md": "# Project\n" },
+    checked: {
+      kind: "file",
+      target: "CHECKED.md",
+      exact: "checked.md",
+      checks: [operation("verify", { script: "check.mjs" })],
     },
-  );
+  };
+  const published = (version: string, status: "passed" | "failed") => ({
+    ...Object.fromEntries(
+      names.flatMap((name) => [
+        [`content/${name}`, `${version} of ${name}\n`],
+        [`rules/${name}`, `${version} rules of ${name}\n`],
+      ]),
+    ),
+    "checked.md": `${version}\n`,
+    "check.mjs": `console.log(JSON.stringify({ format: "repo-standards/result/v2", status: "${status}", message: "Checked." }));\n`,
+  });
+  const f = await fixture(t, cli, declarations, {
+    files: published("First", "passed"),
+    project: { "README.md": "# Project\n" },
+  });
   const counted = countedGit(f.remote.support.root, f.env);
-  const result = f.run(["adopt", source, "--json"], counted.env);
-  const report = JSON.parse(result.stdout) as { outcome: string };
-  assert.equal(report.outcome, "complete", result.stdout + result.stderr);
-  for (const name of names)
-    assert.equal(
-      readFileSync(join(f.root, "docs", name), "utf8"),
-      `Content of ${name}\n`,
+  const steps: Record<string, number> = {};
+  const step = (name: string, args: string[], status = 0) => {
+    const before = counted.count();
+    const result = f.run(args, counted.env);
+    assert.equal(result.status, status, result.stdout + result.stderr);
+    steps[name] = counted.count() - before;
+    return JSON.parse(result.stdout) as unknown;
+  };
+  const installed = (version: string) => {
+    for (const name of names)
+      assert.equal(
+        readFileSync(join(f.root, "docs", name), "utf8"),
+        `${version} of ${name}\n`,
+      );
+  };
+  const adopted = step("adopt", ["adopt", source, "--json"]);
+  assert.equal((adopted as { outcome: string }).outcome, "complete");
+  installed("First");
+  commit(f.root);
+
+  f.remote.addVersion(
+    "v1.1.0",
+    manifest(declarations),
+    published("Second", "failed"),
+  );
+  const selected = versionArgs("v1.1.0");
+  const start = (name: string) => {
+    const inspection = step(`${name} inspection`, selected) as Inspection;
+    step(
+      `${name} start`,
+      startArgs(
+        inspection.identity,
+        selected,
+        inspection.confirmation.required,
+      ),
+      1,
     );
-  return counted.count();
+    installed("Second");
+  };
+  start("update");
+  step("abandon", ["abandon", "--json"]);
+  // Without source flags, the replacement reads the committed adoption's
+  // source, including the exact content it holds only as installed files.
+  step("recorded inspection", ["inspect", "--json"]);
+  start("replacement");
+  return steps;
 }
 
-test("an adoption starts as many Git processes for forty targets as for four", async (t) => {
-  const few = await adoptionProcesses(t, 4);
-  assert.ok(few > 0);
-  assert.equal(await adoptionProcesses(t, 40), few);
+test("every step starts as many Git processes for forty targets as for four", async (t) => {
+  const [few, many] = await Promise.all([
+    stepProcesses(t, 4),
+    stepProcesses(t, 40),
+  ]);
+  assert.ok(Object.values(few).every((count) => count > 0));
+  assert.deepEqual(many, few);
 });
 
 test("a source larger than one object batch keeps every file's bytes, fresh and cached", async (t) => {

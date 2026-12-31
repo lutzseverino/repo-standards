@@ -7,7 +7,7 @@ import {
   realpathSync,
 } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
-import { gitEnvironment, hash } from "./acquisition.js";
+import { gitEnvironment, gitObjects, hash } from "./acquisition.js";
 import { ProductError } from "./errors.js";
 import { probeFailureMessage } from "./probe.js";
 import { foldPath } from "./paths.js";
@@ -209,45 +209,62 @@ export function gitPath(root: string, name: string, timeout?: number) {
   return path;
 }
 
-// The files a commit holds under a directory, by project path, as Git stores
-// them: each regular file's bytes and executable mode, read without filters,
-// and any other entry, such as a link, as unsafe.
+// The files a commit holds at or under the given paths, by project path, as Git
+// stores them: each regular file's bytes and executable mode, read without
+// filters, and any other entry, such as a link, as unsafe.
 export function committedFiles(
   project: string,
   commit: string,
-  directory: string,
+  paths: string[],
 ): Map<string, Observation> {
-  const listed = git(project, ["ls-tree", "-r", "-z", commit, "--", directory]);
+  const files = new Map<string, Observation>();
+  // Without a path, Git would list the whole commit.
+  if (!paths.length) return files;
+  const listed = git(project, ["ls-tree", "-r", "-z", commit, "--", ...paths]);
   if (listed.status !== 0)
     throw new ProductError(
       "PROJECT_READ",
-      `Cannot read ${directory} in commit ${commit}.`,
+      `Cannot read ${paths.join(", ")} in commit ${commit}.`,
     );
-  const files = new Map<string, Observation>();
+  const blobs: { path: string; object: string; executable: boolean }[] = [];
   for (const entry of listed.stdout.split("\0").filter(Boolean)) {
     const [mode, type, object] = entry.slice(0, entry.indexOf("\t")).split(" ");
     const path = entry.slice(entry.indexOf("\t") + 1);
-    if (type !== "blob" || (mode !== "100644" && mode !== "100755")) {
-      files.set(path, { type: "unsafe" });
-      continue;
-    }
-    const blob = spawnSync(
-      "git",
-      [...gitBase(project), "cat-file", "blob", object!],
-      {
-        env: gitProcessEnvironment(),
-        maxBuffer: 64 * 1024 * 1024,
-      },
-    );
-    if (blob.error || blob.status !== 0)
+    // Every path keeps Git's order, whether or not its bytes are read.
+    files.set(path, { type: "unsafe" });
+    if (type === "blob" && (mode === "100644" || mode === "100755"))
+      blobs.push({ path, object: object!, executable: mode === "100755" });
+  }
+  const objects = gitObjects(
+    (option, names) => {
+      const result = spawnSync(
+        "git",
+        [...gitBase(project), "cat-file", option],
+        {
+          env: gitProcessEnvironment(),
+          input: names,
+          maxBuffer: 512 * 1024 * 1024,
+        },
+      );
+      if (result.error || result.status !== 0)
+        throw new ProductError(
+          "PROJECT_READ",
+          `Cannot read ${paths.join(", ")} in commit ${commit}.`,
+        );
+      return result.stdout;
+    },
+    "blob",
+    blobs.map(({ object }) => object),
+  );
+  let position = 0;
+  for (const [, bytes] of objects) {
+    const { path, executable } = blobs[position++]!;
+    if (!bytes)
       throw new ProductError(
         "PROJECT_READ",
         `Cannot read ${path} in commit ${commit}.`,
       );
-    files.set(path, {
-      type: "file",
-      ...bytesContent(blob.stdout, mode === "100755"),
-    });
+    files.set(path, { type: "file", ...bytesContent(bytes, executable) });
   }
   return files;
 }

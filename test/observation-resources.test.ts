@@ -94,9 +94,10 @@ test("directory-only observation checks its deadline during traversal and before
   let calls = 0;
   let expireAt = Infinity;
   const now = () => (++calls >= expireAt ? 30_000 : 0);
-  const first = observeScope(root, [], { now });
+  const first = observeScope(root, [], { now: () => 10_000 });
   assert.ok(first.inventories["docs/empty"]);
-  assert.deepEqual(observeScope(root, [], { now: () => 10_000 }), first);
+  // Count a repeated observation, which takes the same steps as the next one.
+  assert.deepEqual(observeScope(root, [], { now }), first);
 
   expireAt = calls;
   calls = 0;

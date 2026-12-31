@@ -274,7 +274,7 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, readdirSync, readFileSync, readlinkSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 const args = process.argv.slice(2);
-const result = spawnSync(${JSON.stringify(realGit)}, args);
+const result = spawnSync(${JSON.stringify(realGit)}, args, {input: readFileSync(0)});
 if (args[args.indexOf('-C') + 1] === ${JSON.stringify(f.child)} && args.includes('status') && !lstatSync(${JSON.stringify(marker)}, {throwIfNoEntry: false})) {
   const child = ${JSON.stringify(f.child)};
   const change = ${JSON.stringify(change)};

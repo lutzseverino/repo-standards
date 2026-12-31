@@ -46,7 +46,7 @@ export interface RecordedStandards {
   declarations: readonly Declaration[];
   baselines: Readonly<Record<string, Baseline>>;
   skills: Readonly<Record<string, string[]>>;
-  target(path: string): Observation;
+  targets(paths: string[]): Observation[];
 }
 
 // One installed file of exact content: its source path, its project path and
@@ -204,8 +204,9 @@ export async function retainedSource(
     if (installed && needed?.length) unretained.push({ ...installed, needed });
   }
   const edited: Unretained[] = [];
-  for (const entry of unretained) {
-    const current = standards.target(entry.target);
+  const installed = standards.targets(unretained.map(({ target }) => target));
+  for (const [index, entry] of unretained.entries()) {
+    const current = installed[index]!;
     const relative = (path: string) =>
       path === entry.target ? "" : path.slice(entry.target.length + 1);
     if (
