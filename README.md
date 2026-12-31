@@ -1,103 +1,96 @@
 <div align="center">
-  <img src="site/public/favicon.svg" width="96" height="96" alt="">
+  <img src="site/favicon.svg" width="96" height="96" alt="">
   <h1>Repo Standards</h1>
-  <p>Write your setup down once, and your coding agent applies it to every repository: agent instructions, docs, templates and checks, kept in step by versioned updates.</p>
-  <p>
-    <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
-    <img src="https://img.shields.io/badge/Node.js-24%20%7C%2026-5FA04E?logo=node.js&logoColor=white" alt="Node.js 24 or 26">
-    <img src="https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white" alt="Python 3">
-  </p>
+  <p>Write your setup down once. Keep every repository on it.</p>
 </div>
 
-Repo Standards gives a repository a maintainer's shared conventions in
-one command: contribution and agent instructions, skills, templates, and checks
-that keep files in line, taken from a published, versioned set.
-[Repo Canon](https://github.com/lutzseverino/repo-canon) is a ready-made set of
-conventions to start from.
-
-A standards source is a repository's published, versioned conventions; Repo
-Canon is one. A profile selects a complete set of those conventions. Adoption
-applies that set: it installs shared files and skills, adapts project
-documentation, and runs the publisher's checks and setup commands. An
-inspection previews those changes; an update applies a new selection to an
-already configured repository. Rules are the installed requirements that files
-must keep satisfying.
+The files you want the same in every repository, such as agent instructions,
+skills, templates and workflows, live in one Git repository called a set. One
+command puts them into a project, and the same command updates them without
+losing your edits.
+[Repo Canon](https://github.com/lutzseverino/repo-canon) is a ready-made set.
 
 ## Installation
 
-On macOS or Linux, use stable Node.js 24 or 26 with its bundled npm, and Git
-2.32 or newer. Node.js 22, odd majors, prereleases and future majors are excluded.
-To adopt Repo Canon, give your coding agent this prompt in your repository:
-
-```text
-Run `npx --yes @lutzseverino/repo-standards adopt https://github.com/lutzseverino/repo-canon --json` in this repository and follow what it prints.
-```
-
-Or [install the adoption skill from a verified release tag](docs/usage/guides/install.md#install-the-adoption-skill).
-
-The adoption skill's [Socket](https://skills.sh/lutzseverino/repo-standards/adopt-repository-standards/security/socket)
-and [Snyk](https://skills.sh/lutzseverino/repo-standards/adopt-repository-standards/security/snyk)
-WARNs are expected for this design: Socket flags medium supply-chain and
-instruction-delegation risk; Snyk flags medium W012 for unverifiable external
-dependency provenance. The unversioned entry runs an external CLI and follows
-its instructions, so you trust that package, its output, and your chosen
-standards source. Pinning the resulting runtime does not verify the package
-before its first execution. Neither WARN proves malware; neither this
-explanation nor another skill's PASS guarantees safety. See the
-[trust guidance and recorded audit evidence](docs/usage/guides/install.md#adoption-skill-audit-warnings).
-
-To run it yourself, run `adopt` in a terminal, from your committed,
-clean Git working tree:
+There is nothing to install. You need Git and Node.js 24 or later, on macOS or
+Linux. In your repository, with everything committed:
 
 ```sh
-npx @lutzseverino/repo-standards adopt https://github.com/lutzseverino/repo-canon
+curl -fsSL https://repo-standards.com/repo-standards.mjs | node - update https://github.com/lutzseverino/repo-canon
 ```
 
-At a terminal, `adopt` asks questions and guides your edits. For an agent, it
-starts the run when nothing is open, and otherwise prints an answers-file
-template and next steps. It installs and pins the CLI
-it ran; no manual CLI installation is needed. See
-[adoption](docs/usage/guides/adopt.md) for both paths and
-[installation](docs/usage/guides/install.md) for prerequisites and other tools.
-
-## Author your own standards source
-
-To publish your own conventions instead, author them in a separate standards
-repository: read [authoring](docs/usage/guides/author-a-source.md) for that workflow and the
-[author format](docs/usage/reference/author-format.md) for the source format. Adopt a
-published source with the same command and its public GitHub URL in place of
-Repo Canon's.
-
-## Features
-
-- Validate independently authored standards and complete profiles.
-- Inspect published GitHub versions, exact replacements, and contextual scope.
-- Adopt through disclosed operations and agent assessments, retaining evidence.
-- Update any pin, the source, or the profile in one run, reviewing discarded edits from Git.
-- Report available updates and render inspections and runs as Markdown summaries.
-- Propose every available update as one rolling pull request through the opt-in [update action](docs/usage/guides/automated-updates.md).
-- Run the adopted checks on demand against the working tree.
-- Install each declaration's rules and print the rules that cover a path.
-- Discover sources by topic without automatically selecting or adopting them.
+The address can be any Git repository you can fetch, private ones included, or
+a local folder that is one. The program is
+[one file](repo-standards.mjs), so you can also read it first and run your own
+copy: `node repo-standards.mjs update <address>`.
 
 ## Usage
 
-Update an adopted project with the same command, omitting the source:
-
 ```sh
-npx @lutzseverino/repo-standards adopt
+curl -fsSL https://repo-standards.com/repo-standards.mjs | node - update
+curl -fsSL https://repo-standards.com/repo-standards.mjs | node - status
 ```
 
-Choose a version and profile, review the proposed changes, and follow the
-prompts or the agent's decisions. Setup that changes your hosting platform's
-settings can be deferred while adoption completes locally. The
-[architecture contracts](docs/development/architecture.md) describe the
-product's behavior.
+`update` brings in the newest release. It commits nothing, so review it with
+`git status` and `git diff`. `status` shows the installed version, the files
+you changed and the newest release.
 
-Releases are frequent and carry no stability promise. Every release must update
-from the previous one in one `adopt`, without hand edits; published acceptance
-verifies that path. Check `outdated` to stay current, or opt in to automated
-update pull requests. See the [release policy](docs/usage/reference/available-updates.md#release-policy).
+- `--version v1.2.0` takes that tag, branch or full commit instead.
+- `--profile library` takes another of the set's profiles. Updates remember it.
+
+What an update does with a file you changed:
+
+| Here             | In the set     | Result                                                            |
+| ---------------- | -------------- | ----------------------------------------------------------------- |
+| Edited           | Unchanged      | Your file stays.                                                  |
+| Edited           | Changed        | Merged. If both changed the same lines, you get conflict markers. |
+| Edited           | Removed        | Your file stays.                                                  |
+| Deleted          | Changed or not | It stays deleted.                                                 |
+| Not from the set | Added          | Both texts, with conflict markers where they differ.              |
+
+It lists every file that needs a look and then exits with 2. Images, links and
+other things Git can't merge stay as you have them. Commit
+`.repo-standards.json`, which records what is installed.
+
+### Moving from version 13 or earlier
+
+Run the same `update`. It reads the old records, updates, deletes
+`.repo-standards/` and lists your files that still mention it. The set needs a
+release with a `standards.json`.
+[Version 13](https://github.com/lutzseverino/repo-standards/tree/v13.0.0) keeps
+working for repositories that stay on it.
+
+## Publish a set
+
+Put a `standards.json` at the root of a Git repository, next to the files:
+
+```json
+{
+  "profiles": {
+    "standard": {
+      "files": [
+        "AGENTS.md",
+        ".github/workflows",
+        "templates/ci.yml -> .gitlab-ci.yml"
+      ]
+    },
+    "library": {
+      "extends": "standard",
+      "files": ["docs/releasing.md"]
+    }
+  },
+  "notes": "Run npm run format after updating."
+}
+```
+
+- `files` lists files and whole folders. `a -> b` installs `a` under the path
+  `b`. Links and executable files stay what they are.
+- The first profile is the one people get unless they name another. A profile
+  that `extends` another adds to it, and its file wins when both have one.
+- `notes` is optional and printed after every update.
+
+A release is a tag such as `v1.2.0`. To try a set before releasing it, run
+`update` with its folder and `--version` with a branch.
 
 ## Documentation
 
