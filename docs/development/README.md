@@ -33,12 +33,11 @@ check whether Git or the set's own files can do it.
 
 ## Release
 
-A release makes the program at `https://repo-standards.com/repo-standards.mjs`
-the one everybody runs.
+The version lives in `package.json`. A site-only fix needs a patch release.
+Pushing the annotated `vX.Y.Z` tag tests and deploys the site with the program,
+then publishes the matching `CHANGELOG.md` section on GitHub Releases.
+Check that [the served file](https://repo-standards.com/repo-standards.mjs)
+matches `repo-standards.mjs` at the tag.
 
-1. Tag the commit on `main`, such as `v14.0.0`, and create its GitHub release.
-2. Run the Deploy site workflow on `main`.
-
-Merging alone changes nothing for users. Don't publish to npm: the versions
-there are the older program, and repositories still on it would take a new one
-as their update.
+Keep the package private. Never publish to npm because repositories on version
+13 would try to update to 14.
