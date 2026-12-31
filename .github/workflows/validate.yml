@@ -13,91 +13,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate:
-    if: github.event_name == 'pull_request'
-    name: validate (linux, node ${{ matrix.node }}, ${{ matrix.part }}/3)
+  run:
+    name: Test on ${{ matrix.os }}, Node.js ${{ matrix.node }}
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        os: [ubuntu-latest, macos-latest]
         node: [24, 26]
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
-      - run: npm install --global pnpm@11.20.0
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: node --experimental-vm-modules --disable-warning=ExperimentalWarning scripts/check-import-cycles.ts
-      - run: pnpm build
-      - name: Run test part
-        env:
-          TEST_PART: ${{ matrix.part }}
-        run: |
-          if [[ "$TEST_PART" == 2 ]]; then
-            node --test --test-shard=1/1 test/update.test.ts
-          else
-            files=()
-            for file in test/*.test.ts; do
-              if [[ "$file" != test/update.test.ts ]]; then
-                files+=("$file")
-              fi
-            done
-            shard=1
-            if [[ "$TEST_PART" == 3 ]]; then
-              shard=2
-            fi
-            node --test --test-shard="$shard/2" "${files[@]}"
-          fi
+          package-manager-cache: false
+      - run: npm test
+      - run: npx --yes prettier@3.9.9 --check .
 
-  required-validation:
-    if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: [validate, site]
-    name: validate (linux, ${{ matrix.part }}/3)
-    strategy:
-      matrix:
-        part: [1, 2, 3]
+  test:
+    name: Test
+    if: always()
+    needs: run
     runs-on: ubuntu-latest
     steps:
-      - name: Require every Linux part and site validation on both supported Node.js majors
-        env:
-          VALIDATE_RESULT: ${{ needs.validate.result }}
-          SITE_RESULT: ${{ needs.site.result }}
-        run: test "$VALIDATE_RESULT" = success && test "$SITE_RESULT" = success
-
-  site:
-    if: github.event_name == 'pull_request'
-    strategy:
-      fail-fast: false
-      matrix:
-        node: [24, 26]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: ${{ matrix.node }}
-      - run: npm install --global pnpm@11.20.0
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --dir site validate
-
-  validate-macos:
-    if: github.event_name == 'push'
-    name: validate (macos, node ${{ matrix.node }})
-    strategy:
-      fail-fast: false
-      matrix:
-        node: [24, 26]
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: ${{ matrix.node }}
-      - run: npm install --global pnpm@11.20.0
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm validate
+      - run: test "${{ needs.run.result }}" = success

@@ -1,0 +1,209 @@
+@font-face {
+  font-family: "D-DIN PRO";
+  src: url("/fonts/D-DIN-PRO-400-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "D-DIN PRO";
+  src: url("/fonts/D-DIN-PRO-700-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "D-DIN PRO Condensed";
+  src: url("/fonts/D-DIN-PRO-Condensed-500-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "D-DIN PRO Condensed";
+  src: url("/fonts/D-DIN-PRO-Condensed-700-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* The page by day, and by night. The blue is the one German road signs use,
+   RAL 5017 Verkehrsblau, and the focus ring their yellow, RAL 1023. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f3f4f2, #0d0f11);
+  --text: light-dark(#2b2e30, #d5d8d4);
+  --quiet: light-dark(#5b6063, #9a9fa3);
+  --line: light-dark(#d0d2d0, #2b2f33);
+  --code: light-dark(#fff, #15181b);
+  --link: light-dark(#0b4c96, #7db2f5);
+  --blue: light-dark(#0b4c96, #143a70);
+  --ink: light-dark(#fff, #dfe3e8);
+  --shadow: light-dark(rgb(43 46 48 / 0.35), rgb(0 0 0 / 0.7));
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sign: "D-DIN PRO Condensed", "Arial Narrow", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font:
+    1.1875rem/1.55 "D-DIN PRO",
+    Arial,
+    sans-serif;
+}
+main,
+footer {
+  width: min(100% - 2.5rem, 46rem);
+  margin-inline: auto;
+}
+a {
+  color: var(--link);
+  text-underline-offset: 0.18em;
+}
+:focus-visible {
+  outline: 3px solid #f7c600;
+  outline-offset: 3px;
+}
+
+/* The sign: plates clamped to two galvanised posts. */
+.sign {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  width: min(100% - 2rem, 58rem);
+  margin: clamp(1.5rem, 6vw, 4rem) auto 2rem;
+  padding-bottom: 5rem;
+}
+.sign::before,
+.sign::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 2rem;
+  bottom: 0;
+  left: 19%;
+  width: 20px;
+  background: linear-gradient(
+    90deg,
+    #5d6261,
+    #b0b4b1 25%,
+    #f8f9f5 38%,
+    #a3a7a5 55%,
+    #5b605f 85%,
+    #6d7271
+  );
+  /* the posts go into the ground */
+  mask: linear-gradient(#000 calc(100% - 4rem), transparent);
+}
+.sign::after {
+  left: auto;
+  right: 19%;
+}
+.plate {
+  position: relative;
+  padding: clamp(1.4rem, 5vw, 3rem) clamp(1.5rem, 6vw, 4.2rem);
+  border-radius: 22px;
+  background:
+    repeating-linear-gradient(transparent 0 98px, rgb(0 0 0 / 0.22) 98px 100px),
+    var(--blue);
+  box-shadow: 0 14px 22px -14px var(--shadow);
+  color: var(--ink);
+  font-family: var(--sign);
+}
+.plate::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 5px solid;
+  border-radius: 16px;
+  pointer-events: none;
+}
+.plate h1 {
+  margin: 0;
+  font-size: clamp(3.1rem, 13vw, 7.4rem);
+  line-height: 1;
+}
+.plate p {
+  max-width: 24em;
+  margin: 0.5rem 0 0;
+  font-size: clamp(1.4rem, 4.4vw, 2.5rem);
+  font-weight: 500;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.plate.small {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.6rem;
+  border-radius: 14px;
+  background: var(--blue);
+  font-size: clamp(1.4rem, 4vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1.15;
+  text-decoration: none;
+}
+.plate.small::before {
+  inset: 5px;
+  border-width: 3px;
+  border-radius: 10px;
+}
+.plate svg {
+  flex: none;
+  width: 1.3em;
+}
+
+h2 {
+  margin: 3.2rem 0 0.6rem;
+  font: 700 2.1rem/1.15 var(--sign);
+}
+p {
+  margin: 0 0 1rem;
+}
+pre {
+  overflow-x: auto;
+  margin: 0 0 1.2rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--code);
+  font: 0.875rem/1.6 var(--mono);
+}
+:not(pre) > code {
+  font: 0.86em var(--mono);
+  overflow-wrap: anywhere;
+}
+.command {
+  position: relative;
+}
+.command pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-right: 5.2rem;
+}
+.command button {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  padding: 0.25rem 0.7rem;
+  border: 0;
+  border-radius: 7px;
+  background: var(--blue);
+  color: var(--ink);
+  font: 700 1rem/1.4 var(--sign);
+  cursor: pointer;
+}
+ul {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+}
+li {
+  margin-bottom: 0.4rem;
+}
+footer {
+  margin-block: 4rem 2.5rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 1.0625rem;
+}

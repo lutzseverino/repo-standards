@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Repo Standards: one setup for every repository</title>
+    <meta
+      name="description"
+      content="Write your setup down once and keep every repository on it. One command installs a set of files from any Git repository, and updates it without losing your edits."
+    />
+    <link rel="canonical" href="https://repo-standards.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://repo-standards.com/" />
+    <meta
+      property="og:title"
+      content="Repo Standards: one setup for every repository"
+    />
+    <meta
+      property="og:description"
+      content="Write your setup down once and keep every repository on it."
+    />
+    <meta property="og:image" content="https://repo-standards.com/social.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A blue road sign: Repo Standards. Write your setup down once. Keep every repository on it."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="stylesheet" href="/style.css" />
+    <script
+      defer
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon='{"token": "bb4c3d3b838d4fc1a2b848fc8d34fb72"}'
+    ></script>
+  </head>
+  <body>
+    <header class="sign">
+      <div class="plate">
+        <h1>Repo Standards</h1>
+        <p>Write your setup down once. Keep every repository on it.</p>
+      </div>
+      <a class="plate small" href="#install">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M20 4v24h-9l13 16 13-16h-9V4z" fill="currentColor" />
+        </svg>
+        Install a set
+      </a>
+      <a
+        class="plate small"
+        href="https://github.com/lutzseverino/repo-standards"
+      >
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M4 20h24v-9l16 13-16 13v-9H4z" fill="currentColor" />
+        </svg>
+        Source on GitHub
+      </a>
+    </header>
+    <main>
+      <p>
+        Agent instructions, skills, templates, workflows: the files you want the
+        same everywhere live in one Git repository, called a set. One command
+        puts them into a project, and the same command updates them later.
+      </p>
+
+      <h2 id="install">Install a set</h2>
+      <p>
+        Run this in your repository. You need Git and Node.js 24 or later. This
+        one installs
+        <a href="https://github.com/lutzseverino/repo-canon">Repo Canon</a>, a
+        ready-made set for working with coding agents.
+      </p>
+      <div class="command">
+        <pre><code>curl -fsSL https://repo-standards.com/repo-standards.mjs | node - update https://github.com/lutzseverino/repo-canon</code></pre>
+      </div>
+      <p>
+        The address can be any Git repository you can fetch, including private
+        ones and folders on your computer. It doesn't commit anything, so you
+        can look through the changes first.
+      </p>
+
+      <h2>Update it</h2>
+      <div class="command">
+        <pre><code>curl -fsSL https://repo-standards.com/repo-standards.mjs | node - update</code></pre>
+      </div>
+      <p>It takes a second or two and tells you what needs a look:</p>
+      <pre><code>v1.4.0 -> v1.5.0, profile standard
+Merged with your changes:
+  CONTRIBUTING.md
+Look at:
+  .github/workflows/ci.yml: resolve the conflict
+Review with git status and git diff. Undo with git restore . &amp;&amp; git clean -fd</code></pre>
+      <ul>
+        <li>
+          A file you edited is merged, the way Git merges a branch. If you both
+          changed the same lines, you get conflict markers.
+        </li>
+        <li>A file you deleted stays deleted.</li>
+        <li>
+          A file that left the set is deleted, unless you edited it. Then it
+          stays.
+        </li>
+      </ul>
+      <p>
+        <code>status</code> in place of <code>update</code> shows the installed
+        version, the files you changed and the newest release.
+      </p>
+
+      <h2>Publish your own set</h2>
+      <p>
+        Put the files in a Git repository, list them in
+        <code>standards.json</code> and tag a version such as
+        <code>v1.0.0</code>.
+      </p>
+      <pre><code>{
+  "profiles": {
+    "standard": {
+      "files": [
+        "AGENTS.md",
+        ".github/workflows",
+        "templates/ci.yml -> .gitlab-ci.yml"
+      ]
+    },
+    "library": {
+      "extends": "standard",
+      "files": ["docs/releasing.md"]
+    }
+  }
+}</code></pre>
+      <p>
+        The
+        <a href="https://github.com/lutzseverino/repo-standards#publish-a-set"
+          >README</a
+        >
+        explains every option.
+      </p>
+
+      <h2>Coming from version 13 or earlier</h2>
+      <p>
+        Run the update command above. It moves your repository over in one go,
+        and keeps the files you edited. The set you use needs a release with a
+        <code>standards.json</code>. The old version is still
+        <a href="https://github.com/lutzseverino/repo-standards/tree/v13.0.0"
+          >on GitHub</a
+        >.
+      </p>
+    </main>
+    <footer>
+      Repo Standards is free and MIT licensed. If it helps you, you can
+      <a href="https://github.com/sponsors/lutzseverino">support it</a>.
+    </footer>
+    <script>
+      for (const command of document.querySelectorAll(".command")) {
+        const button = document.createElement("button");
+        button.textContent = "Copy";
+        button.onclick = async () => {
+          await navigator.clipboard.writeText(
+            command.querySelector("code").textContent,
+          );
+          button.textContent = "Copied";
+          setTimeout(() => (button.textContent = "Copy"), 1500);
+        };
+        command.append(button);
+      }
+    </script>
+  </body>
+</html>

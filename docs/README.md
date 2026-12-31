@@ -1,13 +1,6 @@
 # Documentation
 
-This directory maps Repo Standards' documentation categories.
+The [README](../README.md) explains how to use Repo Standards and publish a set.
 
-- [Usage](usage/README.md): getting started with the product, guides for
-  installing, adopting, updating, checking, and authoring with it, and the
-  reference for the public formats, protocols, and reports it defines.
-- [Development](development/README.md): setting up, validating, releasing, and
-  maintaining the product, and its architecture contracts.
-- [Architecture decisions](adr/README.md): consequential product decisions and
-  their rationale.
-- [Agent configuration](agents/README.md): shared agent workflow configuration
-  and repository-specific agent constraints.
+- [Development](development/README.md): how to change, test and release it.
+- [Agent configuration](agents/README.md): what agents working here follow.
