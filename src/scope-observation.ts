@@ -13,7 +13,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { hash } from "./acquisition.js";
 import { ProductError } from "./errors.js";
-import { git, submoduleTarget } from "./observation.js";
+import { git, gitPath, readIndex, submoduleTarget } from "./observation.js";
 import { ObservationBudget } from "./observation-budget.js";
 import { foldPath } from "./paths.js";
 import { dictionary } from "./records.js";
@@ -33,6 +33,14 @@ export interface Evidence {
   path: string;
   identity: string;
 }
+const observedSettings = [
+  "core.ignorecase",
+  "core.precomposeunicode",
+  "core.filemode",
+  "core.symlinks",
+  "core.sparsecheckout",
+  "core.sparsecheckoutcone",
+];
 // Discovery binds directory existence only; execution also observes permissions
 // so an operation cannot change an existing boundary outside its authority.
 export type FileState =
@@ -134,6 +142,10 @@ export function readStable(path: string, before: Stats) {
   }
 }
 
+// The entries the last observation of a root asked Git to classify. Only the
+// questions are kept: Git answers them again for every observation.
+const queriedEntries = new Map<string, string[]>();
+
 export function observeScope(
   root: string,
   named: string[] = [],
@@ -145,9 +157,20 @@ export function observeScope(
 ) {
   const budget = new ObservationBudget("Discovery observation", options.now);
   const requested = [...named, ...(options.directories ?? [])];
+  // Runs a Git read within the time that remains, reporting the deadline when
+  // the read overran it.
+  function bounded<T>(read: (timeout: number) => T) {
+    const remaining = budget.remaining();
+    try {
+      return read(remaining);
+    } finally {
+      budget.check();
+    }
+  }
+  const index = bounded((timeout) => readIndex(root, timeout));
   for (const path of requested) {
     budget.check();
-    if (submoduleTarget(root, path))
+    if (submoduleTarget(index.submodules, path))
       throw new ProductError(
         "UNSAFE_TARGET",
         `Scope cannot change .gitmodules or be at, inside, or contain a submodule gitlink: ${path}.`,
@@ -203,14 +226,8 @@ export function observeScope(
       );
     }
   }
-  function observedGit(args: string[], input?: string) {
-    const remaining = budget.remaining();
-    try {
-      return git(root, args, input, remaining);
-    } finally {
-      budget.check();
-    }
-  }
+  const observedGit = (args: string[], input?: string) =>
+    bounded((timeout) => git(root, args, input, timeout));
   function command(args: string[], absent = false) {
     const result = observedGit(args);
     if (result.status !== 0 && !(absent && result.status === 1))
@@ -246,18 +263,24 @@ export function observeScope(
     }
     return result;
   }
+  // One reading of every setting. Git lists each occurrence, and the last wins.
+  const configured = new Map(
+    command(
+      [
+        "config",
+        "--null",
+        "--bool",
+        "--get-regexp",
+        `^(${observedSettings.join("|").replaceAll(".", "\\.")})$`,
+      ],
+      true,
+    )
+      .split("\0")
+      .filter(Boolean)
+      .map((entry) => entry.split("\n", 2) as [string, string]),
+  );
   const settings = Object.fromEntries(
-    [
-      "core.ignorecase",
-      "core.precomposeunicode",
-      "core.filemode",
-      "core.symlinks",
-      "core.sparsecheckout",
-      "core.sparsecheckoutcone",
-    ].map((key) => [
-      key,
-      command(["config", "--bool", "--get", key], true).trim() || null,
-    ]),
+    observedSettings.map((key) => [key, configured.get(key) ?? null]),
   );
   const configuredExclude = command(
     ["config", "--null", "--path", "--get", "core.excludesfile"],
@@ -269,12 +292,14 @@ export function observeScope(
         process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
         "git/ignore",
       );
-  const infoExclude = command([
-    "rev-parse",
-    "--path-format=absolute",
-    "--git-path",
-    "info/exclude",
-  ]).replace(/\n$/, "");
+  const infoExclude = bounded((timeout) =>
+    gitPath(root, "info/exclude", timeout),
+  );
+  if (infoExclude === undefined)
+    throw new ProductError(
+      "OBSERVATION_READ",
+      "Cannot completely observe Git discovery inputs.",
+    );
   // Durable product state is never discovery evidence. Inspection observes the
   // whole reserved tree separately through its own product-state observation,
   // with its own inventory rules, so excluding it here keeps one exclusion
@@ -282,9 +307,7 @@ export function observeScope(
   const included = (path: string) =>
     path !== reservedProductState &&
     !path.startsWith(reservedProductState + "/");
-  const tracked = command(["ls-files", "--cached", "-z"])
-    .split("\0")
-    .filter((path) => path && included(path));
+  const tracked = index.paths.filter(included);
   const trackedParents = new Set<string>();
   for (const path of tracked) {
     budget.check();
@@ -298,6 +321,26 @@ export function observeScope(
   const directories = new Set(["."]);
   let pending = ["."];
   let visited = 0;
+  // Ask again, in one query, about every entry the last observation asked
+  // about. The walk below decides which entries matter and asks about any other.
+  // Git refuses a query naming a path that is now behind a link or in a
+  // submodule; the walk then asks about every entry itself.
+  const ignored = new Set<string>();
+  const asked = new Set<string>();
+  function queryIgnored(entries: string[]) {
+    const result = observedGit(
+      ["check-ignore", "--no-index", "--stdin", "-z"],
+      entries.join("\0") + "\0",
+    );
+    if (result.status !== 0 && result.status !== 1) return false;
+    for (const path of entries) asked.add(path);
+    for (const path of result.stdout.split("\0").filter(Boolean))
+      ignored.add(path);
+    return true;
+  }
+  const previous = queriedEntries.get(root);
+  if (previous) queryIgnored(previous);
+  const queried: string[] = [];
   // Git omits untracked special files and empty directories from ls-files.
   // Walk eligible directory entries too, applying Git's own ignore decision.
   while (pending.length) {
@@ -311,22 +354,13 @@ export function observeScope(
     visited += candidates.length;
     if (visited > limits.paths)
       budget.fail("ENTRIES", "exceeds the directory entry limit.");
-    const ignoredResult = candidates.length
-      ? observedGit(
-          ["check-ignore", "--no-index", "--stdin", "-z"],
-          candidates.join("\0") + "\0",
-        )
-      : undefined;
-    if (
-      ignoredResult &&
-      ignoredResult.status !== 0 &&
-      ignoredResult.status !== 1
-    )
+    queried.push(...candidates);
+    const unasked = candidates.filter((path) => !asked.has(path));
+    if (unasked.length && !queryIgnored(unasked))
       throw new ProductError(
         "OBSERVATION_READ",
         "Cannot completely classify discovery entries.",
       );
-    const ignored = new Set(ignoredResult?.stdout.split("\0").filter(Boolean));
     pending = [];
     for (const path of candidates.sort()) {
       budget.check();
@@ -369,6 +403,7 @@ export function observeScope(
       } else known.add(path);
     }
   }
+  if (queried.length) queriedEntries.set(root, queried);
   const paths = [...known].sort();
   if (paths.length + named.length > limits.paths)
     budget.fail("PATHS", "exceeds the path limit.");

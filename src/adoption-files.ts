@@ -16,6 +16,7 @@ import { hash } from "./acquisition.js";
 import { ProductError } from "./errors.js";
 import {
   git,
+  gitPath,
   hashInventory,
   targetBoundaryObservation,
   targetObservation,
@@ -286,17 +287,13 @@ export function projectRoot(project: string) {
 // The adoption run record lives at Git's path for this working tree, outside
 // tracked content.
 export function lockPath(root: string) {
-  const result = git(root, [
-    "rev-parse",
-    "--git-path",
-    "repo-standards-run.lock",
-  ]);
-  if (result.status !== 0)
+  const path = gitPath(root, "repo-standards-run.lock");
+  if (path === undefined)
     throw new ProductError(
       "PROJECT_READ",
       "Cannot locate the adoption run lock.",
     );
-  return resolve(root, result.stdout.trim());
+  return path;
 }
 
 export function verifyFiles(root: string, files: Files) {

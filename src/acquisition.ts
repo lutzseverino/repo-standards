@@ -347,6 +347,7 @@ function git(
   directory: string,
   args: string[],
   binary = false,
+  input?: Buffer,
 ): string | Buffer {
   const result = spawnSync("git", [`--git-dir=${directory}`, ...args], {
     encoding: binary ? "buffer" : "utf8",
@@ -359,6 +360,7 @@ function git(
     },
     timeout: 120_000,
     maxBuffer: 512 * 1024 * 1024,
+    ...(input === undefined ? {} : { input }),
   });
   if (
     result.error &&
@@ -465,15 +467,79 @@ function objectId(type: string, bytes: Buffer) {
     .digest("hex");
 }
 
-// A Git object's bytes, only once they hash to its identity.
-function gitObject(directory: string, type: string, sha: string) {
-  const bytes = git(directory, ["cat-file", type, sha], true) as Buffer;
-  if (objectId(type, bytes) !== sha)
-    throw new ProductError(
-      "SOURCE_INTEGRITY",
-      `Git object bytes do not match their identity: ${sha}.`,
+// Reads many objects through a few Git processes instead of one for each.
+// Yields the bytes Git gives each requested object, in order, or undefined
+// where Git has no such object of that type. The caller verifies the bytes.
+const objectBatchBytes = 64 * 1024 * 1024;
+function* gitObjects(
+  directory: string,
+  type: string,
+  shas: string[],
+): Generator<[sha: string, bytes: Buffer | undefined]> {
+  if (!shas.length) return;
+  const read = (option: string, names: string[]) => {
+    try {
+      return git(
+        directory,
+        ["cat-file", option],
+        true,
+        Buffer.from(names.join("\n") + "\n"),
+      ) as Buffer;
+    } catch (error) {
+      // Git stops at an object it finds damaged.
+      if (error instanceof ProductError && error.code === "SOURCE_UNAVAILABLE")
+        throw new ProductError(
+          "SOURCE_INTEGRITY",
+          "Git cannot read the identified objects of the source.",
+        );
+      throw error;
+    }
+  };
+  const sizes = read("--batch-check", shas)
+    .toString("latin1")
+    .trimEnd()
+    .split("\n")
+    .map((line) => /^[a-f0-9]{40} (\w+) (\d+)$/.exec(line));
+  let start = 0;
+  while (start < shas.length) {
+    let end = start;
+    let total = 0;
+    do total += Number(sizes[end++]?.[2] ?? 0);
+    while (
+      end < shas.length &&
+      total + Number(sizes[end]?.[2] ?? 0) <= objectBatchBytes
     );
-  return bytes;
+    const batch = shas.slice(start, end);
+    start = end;
+    const output = read("--batch", batch);
+    let offset = 0;
+    for (const sha of batch) {
+      const newline = output.indexOf(10, offset);
+      const header =
+        newline < 0 ? "" : output.toString("latin1", offset, newline);
+      const match = /^([a-f0-9]{40}) (\w+) (\d+)$/.exec(header);
+      offset = newline < 0 ? output.length : newline + 1;
+      if (!match) {
+        yield [sha, undefined];
+        continue;
+      }
+      const bytes = output.subarray(offset, offset + Number(match[3]));
+      offset += Number(match[3]) + 1;
+      yield [sha, match[1] === sha && match[2] === type ? bytes : undefined];
+    }
+  }
+}
+
+// Git objects' bytes, only once they hash to their identities.
+function verifiedObjects(directory: string, type: string, shas: string[]) {
+  return [...gitObjects(directory, type, shas)].map(([sha, bytes]) => {
+    if (!bytes || objectId(type, bytes) !== sha)
+      throw new ProductError(
+        "SOURCE_INTEGRITY",
+        `Git object bytes do not match their identity: ${sha}.`,
+      );
+    return bytes;
+  });
 }
 
 async function observeTag(
@@ -620,23 +686,20 @@ function sourceListing(listing: unknown[]) {
 // are never extracted.
 function extract(objects: string, entries: GitTreeEntry[], root: string) {
   const symlinks = new Set<string>();
-  for (const entry of entries) {
-    if (entry.type === "tree") continue;
-    let bytes: Buffer;
-    try {
-      bytes = git(objects, ["cat-file", "blob", entry.sha], true) as Buffer;
-    } catch (error) {
-      if (
-        error instanceof ProductError &&
-        error.code === "SOURCE_UNAVAILABLE"
-      ) {
-        throw new ProductError(
-          "SOURCE_INTEGRITY",
-          `The fetched Git source is missing the identified bytes: ${entry.path}.`,
-        );
-      }
-      throw error;
-    }
+  const blobs = entries.filter(({ type }) => type !== "tree");
+  const read = gitObjects(
+    objects,
+    "blob",
+    blobs.map(({ sha }) => sha),
+  );
+  let position = 0;
+  for (const [, bytes] of read) {
+    const entry = blobs[position++]!;
+    if (!bytes)
+      throw new ProductError(
+        "SOURCE_INTEGRITY",
+        `The fetched Git source is missing the identified bytes: ${entry.path}.`,
+      );
     if (objectId("blob", bytes) !== entry.sha)
       throw new ProductError(
         "SOURCE_INTEGRITY",
@@ -671,7 +734,8 @@ function reuseSnapshot(
     const provenance = record(
       JSON.parse(readFileSync(join(cached, "provenance.json"), "utf8")),
     );
-    const commit = gitObject(objects, "commit", identity.commit).toString();
+    const [bytes] = verifiedObjects(objects, "commit", [identity.commit]);
+    const commit = String(bytes);
     const tree = /^tree ([a-f0-9]{40})\n/.exec(commit)?.[1];
     if (
       typeof provenance.repository !== "string" ||
@@ -685,10 +749,11 @@ function reuseSnapshot(
         "SOURCE_INTEGRITY",
         "The cached snapshot does not match its provenance.",
       );
-    gitObject(objects, "tree", tree);
     const entries = gitTree(objects, identity.commit);
-    for (const entry of entries)
-      if (entry.type === "tree") gitObject(objects, "tree", entry.sha);
+    verifiedObjects(objects, "tree", [
+      tree,
+      ...entries.filter(({ type }) => type === "tree").map(({ sha }) => sha),
+    ]);
     const { paths } = sourceListing(entries);
     return { paths, symlinks: extract(objects, entries, root) };
   } catch (error) {

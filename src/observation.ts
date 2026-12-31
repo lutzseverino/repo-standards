@@ -6,7 +6,7 @@ import {
   readlinkSync,
   realpathSync,
 } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { gitEnvironment, hash } from "./acquisition.js";
 import { ProductError } from "./errors.js";
 import { probeFailureMessage } from "./probe.js";
@@ -188,6 +188,27 @@ export function git(
   return result;
 }
 
+// Where Git keeps a file of its own for this working tree. A command asks once:
+// the location holds while it runs, and only the location is kept, never what
+// the file holds.
+const gitPaths = new Map<string, string>();
+export function gitPath(root: string, name: string, timeout?: number) {
+  const key = `${root}\0${name}`;
+  let path = gitPaths.get(key);
+  if (path === undefined) {
+    const result = git(
+      root,
+      ["rev-parse", "--git-path", name],
+      undefined,
+      timeout,
+    );
+    if (result.status !== 0) return undefined;
+    path = resolve(root, result.stdout.replace(/\n$/, ""));
+    gitPaths.set(key, path);
+  }
+  return path;
+}
+
 // The files a commit holds under a directory, by project path, as Git stores
 // them: each regular file's bytes and executable mode, read without filters,
 // and any other entry, such as a link, as unsafe.
@@ -262,18 +283,29 @@ export function observeGitStart(root: string) {
 
 // Gitlinks belong to the immediate parent's index, independently of whether
 // their worktrees exist. Never use .gitmodules or checkout metadata as the
-// authority for target boundaries.
-export function indexedSubmodules(root: string) {
-  const index = git(root, ["ls-files", "--stage", "-z"]);
+// authority for target boundaries. An observation reads the index once and
+// checks every path it covers against that reading.
+export interface Submodule {
+  path: string;
+  commit: string;
+}
+
+export function readIndex(root: string, timeout?: number) {
+  const index = git(root, ["ls-files", "--stage", "-z"], undefined, timeout);
   if (index.status !== 0)
     throw new ProductError("PROJECT_READ", "Cannot inspect the Git index.");
-  return index.stdout
-    .split("\0")
-    .filter((entry) => entry.startsWith("160000 "))
-    .map((entry) => ({
-      path: entry.slice(entry.indexOf("\t") + 1),
-      commit: entry.split(" ")[1]!,
-    }));
+  const entries = index.stdout.split("\0").filter(Boolean);
+  const pathOf = (entry: string) => entry.slice(entry.indexOf("\t") + 1);
+  return {
+    stdout: index.stdout,
+    paths: entries.map(pathOf),
+    submodules: entries
+      .filter((entry) => entry.startsWith("160000 "))
+      .map((entry): Submodule => ({
+        path: pathOf(entry),
+        commit: entry.split(" ")[1]!,
+      })),
+  };
 }
 
 function observeSubmodules(root: string, blockers: Blocker[]) {
@@ -286,7 +318,7 @@ function observeSubmodules(root: string, blockers: Blocker[]) {
     hidden?: string[];
   }[] = [];
   function visit(parent: string, prefix: string) {
-    for (const entry of indexedSubmodules(parent)) {
+    for (const entry of readIndex(parent).submodules) {
       const path = prefix + entry.path;
       const state: (typeof states)[number] = { path, commit: entry.commit };
       states.push(state);
@@ -370,12 +402,12 @@ function observeSubmodules(root: string, blockers: Blocker[]) {
   return states;
 }
 
-export function submoduleTarget(root: string, target: string) {
+export function submoduleTarget(submodules: Submodule[], target: string) {
   const folded = foldPath(target);
   return (
     folded === ".gitmodules" ||
     folded.startsWith(".gitmodules/") ||
-    indexedSubmodules(root).some(({ path }) => {
+    submodules.some(({ path }) => {
       const boundary = foldPath(path);
       return (
         folded === boundary ||

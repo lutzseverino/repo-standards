@@ -23,6 +23,7 @@ import {
   inventoryPaths,
   observe,
   observeGitStart,
+  readIndex,
   productStateObservation,
   submoduleTarget,
   targetBoundaryObservation,
@@ -346,9 +347,7 @@ export async function inspectForStart(
       lookup,
       preserved,
     );
-    const index = git(root, ["ls-files", "--stage", "-z"]);
-    if (index.status !== 0)
-      throw new ProductError("PROJECT_READ", "Cannot inspect the Git index.");
+    const index = readIndex(root);
     const hidden = hiddenIndexPaths(root);
     for (const path of hidden)
       blockers.push({
@@ -359,14 +358,11 @@ export async function inspectForStart(
       });
     // What the preserved run recorded is its own output over a committed
     // start, as recoverable as tracked content.
-    const tracked = new Set([
-      ...index.stdout
-        .split("\0")
-        .filter(Boolean)
-        .map((entry) => entry.slice(entry.indexOf("\t") + 1)),
-      ...(preserved?.recorded ?? []),
-    ]);
-    const productSubmodule = submoduleTarget(root, ".repo-standards");
+    const tracked = new Set([...index.paths, ...(preserved?.recorded ?? [])]);
+    const productSubmodule = submoduleTarget(
+      index.submodules,
+      ".repo-standards",
+    );
     if (productSubmodule)
       blockers.push({
         code: "UNSAFE_TARGET",
@@ -389,7 +385,7 @@ export async function inspectForStart(
       let target = observed.get(path);
       if (!target) {
         const safety: Blocker[] = [];
-        const submodule = submoduleTarget(root, path);
+        const submodule = submoduleTarget(index.submodules, path);
         if (submodule)
           safety.push({
             code: "UNSAFE_TARGET",

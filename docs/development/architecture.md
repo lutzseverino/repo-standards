@@ -368,6 +368,14 @@ readiness probes, ownership, blockers and identities are recomputed at each
 boundary, so cached and fresh acquisition produce the same inspection, and a
 changed project or scope still invalidates stale answers and confirmations.
 
+Git processes must not grow with the number of source files or targets. An
+acquisition reads its objects in batches and verifies each one. A project
+observation lists the index once and checks every path against that listing.
+It reads the observed settings together, and asks in one query which entries
+Git ignores: a command remembers the entries it asked about last time, never the
+answers. The only Git answer a command keeps is where Git stores the run record
+and the info exclude for the working tree.
+
 Guided adoption resolves the newest stable release for a request without a
 version, across every page of the release list. Its answers file carries the
 selected version, so a release published during the adoption does not change
